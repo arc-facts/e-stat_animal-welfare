@@ -64,6 +64,10 @@ UNIT_SCALE = {
     ("千戸", "戸"): 1000,
 }
 
+# pyestat の変換方式。既定の "auto" は表によって年や地域を列に展開する（横持ちにする）ため、
+# 表ごとに行の形が変わる。"heuristic" はどの表も「1行＝1つの値」の縦持ちで返す。
+DEFAULT_RULE = "heuristic"
+
 # sources の各要素が、系列の定義から引き継ぐ項目
 SOURCE_KEYS = ("match", "exclude", "labels", "title_regex", "title_exclude",
                "select", "year_from", "rule")
@@ -174,8 +178,17 @@ def scale_value(value: float, unit_label: str, target_unit: str) -> float | None
 
 # ---------------------------------------------------------------- 統計表を探す
 
+# 同じ検索・同じ表を複数の系列が使う（飼養羽数と飼養戸数は同じ表から取る）ので、
+# 1回の実行のなかでは e-Stat への問い合わせを使い回す。
+_LIST_CACHE: dict[str, list[dict]] = {}
+_DATA_CACHE: dict[str, tuple] = {}
+
+
 def list_tables(client: EstatClient, search: dict) -> list[dict]:
     """getStatsList の結果をすべて読む（100件ずつ、最大1,000件）。"""
+    key = json.dumps(search, sort_keys=True, ensure_ascii=False)
+    if key in _LIST_CACHE:
+        return _LIST_CACHE[key]
     out: list[dict] = []
     seen: set[str] = set()
     for page in range(10):
@@ -191,6 +204,7 @@ def list_tables(client: EstatClient, search: dict) -> list[dict]:
                 out.append(table)
         if len(resp.tables) < 100:
             break
+    _LIST_CACHE[key] = out
     return out
 
 
@@ -234,6 +248,9 @@ def resolve_tables(client: EstatClient, src: dict, name: str) -> list[dict]:
             continue
         found.append(t)
     if not found:
+        recent = sorted(tables, key=lambda t: (t["year"] or 0, t["open"], t["id"]))[-8:]
+        for t in recent:
+            print(f"      候補: {t['id']} 調査{t['year'] or '----'} {t['title']}", file=sys.stderr)
         raise EstatError(
             f"{name}: 題名が /{src.get('title_regex', '')}/ に合う統計表が見つかりません"
             f"（検索 {search} の結果 {len(tables)} 件）。--discover で候補を確認してください。"
@@ -269,16 +286,16 @@ def series_sources(spec: dict) -> list[dict]:
 
 def read_table(client: EstatClient, table: dict, src: dict, target_unit: str, name: str) -> dict[int, float]:
     """統計表1つから、条件に合う行の値を年ごとに取り出す。"""
-    kwargs = {}
+    kwargs = {"rule": src.get("rule", DEFAULT_RULE)}
     if src.get("select"):
         kwargs["select"] = src["select"]
-    if "rule" in src:
-        kwargs["rule"] = src["rule"] or None
-    try:
-        resp = client.get_stats_data(table["id"], **kwargs)
-    except Exception as e:
-        raise EstatError(f"{name}: 表 {table['id']} の取得に失敗しました（{type(e).__name__}: {e}）") from e
-    rows = resp.to_flat()
+    cache_key = json.dumps([table["id"], kwargs], sort_keys=True, ensure_ascii=False)
+    if cache_key not in _DATA_CACHE:
+        try:
+            _DATA_CACHE[cache_key] = client.get_stats_data(table["id"], **kwargs).to_flat()
+        except Exception as e:
+            raise EstatError(f"{name}: 表 {table['id']} の取得に失敗しました（{type(e).__name__}: {e}）") from e
+    rows = _DATA_CACHE[cache_key]
 
     match = [norm(m) for m in src.get("match", [])]
     exclude = [norm(e) for e in src.get("exclude", [])]
@@ -479,8 +496,7 @@ def run_peek_table(client: EstatClient, table_id: str, limit: int, grep: str | N
     grep を指定すると、行数の多い表で目的の項目（例: "自営農業労働時間"）を
     探すために、その文字列を含む行だけを表示する（--peek-limit の制限を受けない）。
     """
-    kwargs = {"rule": rule} if rule else {}
-    resp = client.get_stats_data(table_id, **kwargs)
+    resp = client.get_stats_data(table_id, rule=rule or DEFAULT_RULE)
     rows = resp.to_flat()
     print(f"\n=== 表 {table_id}、{len(rows)} 行{'（grep: ' + grep + '）' if grep else ''}"
           f"{'（rule: ' + rule + '）' if rule else ''} ===")
@@ -541,7 +557,9 @@ def run_peek(client: EstatClient, config: dict, name: str, limit: int) -> None:
             print(f"  {e}", file=sys.stderr)
             continue
         for table in tables[-2:]:
-            kwargs = {"select": src["select"]} if src.get("select") else {}
+            kwargs = {"rule": src.get("rule", DEFAULT_RULE)}
+            if src.get("select"):
+                kwargs["select"] = src["select"]
             rows = client.get_stats_data(table["id"], **kwargs).to_flat()
             print(f"\n=== {name} ({spec.get('description', '')}) — 表 {table['id']}、{len(rows)} 行"
                   f" {table['title'][:60]} ===")
@@ -571,7 +589,7 @@ def main() -> int:
     parser.add_argument("--peek-table", action="append", help="任意の表IDの生の行ラベル・単位を表示して終了（config未定義の調査用、複数可）")
     parser.add_argument("--peek-meta", action="append", help="任意の表IDの軸とコードの一覧を表示して終了（select を書くための調査用、複数可）")
     parser.add_argument("--peek-grep", help="--peek-table / --peek-meta と併用し、この文字列を含む行だけを表示する")
-    parser.add_argument("--rule", help="--peek-table と併用し、pyestat の変換方式を指定する（例: heuristic）")
+    parser.add_argument("--rule", help="--peek-table と併用し、pyestat の変換方式を指定する（既定は heuristic。比較用に auto）")
     args = parser.parse_args()
 
     app_id = os.environ.get("ESTAT_APP_ID", "").strip()

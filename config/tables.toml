@@ -1,210 +1,324 @@
 # e-Stat から取得する統計表と、表の中から取り出す系列の定義。
 #
-# stats_data_id が空の場合、fetch_estat.py は search（getStatsList の検索条件）
-# と title_regex で統計表を自動発見します。発見結果はログに出るので、確定したら
-# stats_data_id に書き写すと以後の実行が安定します。
+# ■ なぜ1つの系列に複数の統計表（sources）を書くのか
 #
-# match / exclude は、表の各行のラベル（全軸の label を連結した文字列）に対する
-# 部分一致条件です。1つの年に複数行が残った場合はエラーになり、残った行の
-# ラベル一覧が表示されるので、それを見て条件を絞り込んでください。
+# e-Stat の統計表は、同じ統計でも次の3種類に分かれて提供されている。
+#
+#   長期累年表        過去のある年で更新が止まっている。IDは変わらない。
+#                     例: 採卵鶏は「昭和35年～平成31年」まで。
+#   確報の累年統計表  毎年の確報ごとに、新しいIDで出し直される。
+#                     例: 「（昭和40年～令和５年）」は令和５年畜産統計の版。
+#   各年の確報の表    その年（または直近数年）の値だけを持つ。毎年1つずつ増える。
+#
+# IDを1つ書いて固定すると、その表が持つ年までしか取れず、いずれ古くなる。
+# そこで後ろの2種類は「検索条件＋題名の正規表現」で指定し、実行のたびに
+# その時点で最新の表を e-Stat に問い合わせて決める（pick）。
+#
+#   pick = "latest"  題名が合う表のうち、調査年がいちばん新しい1つ
+#   pick = "all"     題名が合う表すべて（古い順に重ねる）
+#
+# sources は書いた順に重ね、同じ年の値は後ろの source で上書きする。
+# 累年統計表は過去の値の改定を含むので、いちばん後ろに置く。
+#
+# ■ 行の選び方
+#
+#   match / exclude  行のコードとラベルを連結した文字列に対する部分一致
+#   labels           行のラベルとの完全一致（すべてを満たす行だけを採る）
+#   year_from = "table"  行に年が書かれていない単年表で、表の調査年を使う
+#   select           取得前に e-Stat 側で絞り込む（巨大な表のためのもの）
+#   min_year / max_year  採用する年の範囲（系列にも source にも書ける）
+#   min_table_year   pick の候補を、調査年がこの年以降の表に限る
+#
+# 全角・半角、「６か月」「6ヶ月」、句点の有無は取得時にそろえてから比べるので、
+# ここでは半角で書けばよい。
+#
+# ■ DBに入るのは公表より遅い
+#
+# API が返すのは e-Stat の「データベース」に登録された表だけで、PDF・Excel で
+# 公表された確報がデータベースに入るまでには1〜2年かかる（令和６年畜産統計の
+# 登録は2026年3月）。API だけで作ると最新年は公表より遅れるが、値は機械的に
+# 取れる。確認用: python scripts/fetch_estat.py --dry-run
 
 # ---------------------------------------------------------------- 飼養数
-# 畜産統計調査（統計コード 00500222）の累年統計表（全国）
+# 畜産統計調査（統計コード 00500222）。各年2月1日現在。
+# 豚・採卵鶏・ブロイラーは、農林業センサスの年（2005・2010・2015・2020・2025年）は
+# 調査が行われないため値が無い。
 
 [series.layers_thousand]
 file = "livestock.csv"
 description = "採卵鶏 成鶏めす飼養羽数（種鶏を除く）"
-# 「畜産統計調査 長期累年 / 採卵鶏飼養戸数･羽数累年統計 全国(昭和35年～平成31年)」
-stats_data_id = "0001884437"
-title_regex = "採卵鶏.*(累年|飼養戸数・羽数)"
-# 実際の行ラベル例（表0001884437）: "飼養羽数_採卵鶏（種鶏を除く）_成鶏めす（6ヶ月以上）"
-# 「種鶏を除く」自体に「種鶏」という文字列を含むため、excludeで"種鶏"を使うと
-# 目的の行まで消えてしまう。目的の語句をmatchで直接指定して一意に絞り込む。
-match = ["成鶏めす（6ヶ月以上）", "採卵鶏（種鶏を除く）"]
-exclude = ["1戸当たり", "１戸当たり"]
 unit = "千羽"
 
-[series.layers_thousand.search]
-statsCode = "00500222"
-searchWord = "採卵鶏 累年 飼養戸数 羽数"
+[[series.layers_thousand.sources]]
+# 畜産統計調査 長期累年 / 採卵鶏飼養戸数･羽数累年統計 全国(昭和35年～平成31年)
+id = "0001884437"
+match = ["成鶏めす(6か月以上)", "採卵鶏(種鶏を除く)"]
+exclude = ["1戸当たり"]
+
+[[series.layers_thousand.sources]]
+# 各年の確報: 採卵鶏（令和◯年２月１日現在） 4 飼養戸数・羽数（全国農業地域・都道府県別）
+search = { statsCode = "00500222", searchWord = "採卵鶏 飼養戸数 羽数" }
+title_regex = '採卵鶏.*飼養戸数・羽数\(全国農業地域・都道府県別\)'
+title_exclude = ["累年", "規模別"]
+pick = "all"
+min_table_year = 2024
+year_from = "table"
+labels = ["全国", "飼養羽数_採卵鶏(種鶏を除く)_成鶏めす(6か月以上)"]
+
+[[series.layers_thousand.sources]]
+# 確報の累年統計表: 4 採卵鶏 飼養戸数・羽数（全国）（昭和40年～令和◯年）
+search = { statsCode = "00500222", searchWord = "採卵鶏 累年 飼養戸数 羽数" }
+title_regex = '累年統計表.*採卵鶏 ?飼養戸数・羽数\(全国\)'
+pick = "latest"
+labels = ["飼養羽数_採卵鶏(種鶏を除く)_成鶏めす(6か月以上)"]
+
 
 [series.layer_farms]
 file = "livestock.csv"
-description = "採卵鶏 飼養戸数"
-stats_data_id = "0001884437"
-title_regex = "採卵鶏.*(累年|飼養戸数・羽数)"
-# 行ラベル例: "001 飼養戸数"（総数）/ "002 飼養戸数_採卵鶏（種鶏のみの飼養者を除く）" /
-# "003 飼養戸数_種鶏のみ"。総数だけを残すため下位区分を明示的に除外する。
-match = ["飼養戸数"]
-exclude = ["採卵鶏（種鶏のみ", "種鶏のみ", "1戸当たり", "１戸当たり"]
+description = "採卵鶏 飼養戸数（種鶏のみの飼養者を除く）"
 unit = "戸"
+# 調査対象が2度変わっており、戸数はその前後でつながらない。
+#   1991年〜 成鶏めす300羽未満の飼養者を除く（1990年 86,500戸 → 1991年 10,100戸）
+#   1998年〜 成鶏めす1,000羽未満の飼養者を除く
+# 現在と同じ定義で比べられる1998年以降だけを使う。
+min_year = 1998
 
-[series.layer_farms.search]
-statsCode = "00500222"
-searchWord = "採卵鶏 累年 飼養戸数 羽数"
+[[series.layer_farms.sources]]
+id = "0001884437"
+match = ["飼養戸数_採卵鶏(種鶏のみの飼養者を除く)"]
+
+[[series.layer_farms.sources]]
+# 単年表ではラベルが「飼養戸数_採卵鶏」（種鶏のみの飼養者は別の行）
+search = { statsCode = "00500222", searchWord = "採卵鶏 飼養戸数 羽数" }
+title_regex = '採卵鶏.*飼養戸数・羽数\(全国農業地域・都道府県別\)'
+title_exclude = ["累年", "規模別"]
+pick = "all"
+min_table_year = 2024
+year_from = "table"
+labels = ["全国", "飼養戸数_採卵鶏"]
+
+[[series.layer_farms.sources]]
+search = { statsCode = "00500222", searchWord = "採卵鶏 累年 飼養戸数 羽数" }
+title_regex = '累年統計表.*採卵鶏 ?飼養戸数・羽数\(全国\)'
+pick = "latest"
+labels = ["飼養戸数_採卵鶏(種鶏のみの飼養者を除く)"]
+
 
 [series.broilers_thousand]
 file = "livestock.csv"
 description = "ブロイラー 飼養羽数"
-# 公表年ごとに「令和５年畜産統計」等のIDが別々に発行されるが、それぞれ
-# 直近数年分の行しか持たない（例: 0002115816は5行=1年分の測定値のみ）。
-# 年サフィックスの無い「確報 / 累年統計表 ブロイラー　飼養戸数・羽数（全国）」
-# （0003238299）はMAFFが継続更新する版と見られ、より長い期間を持つ。
-stats_data_id = "0003238299"
-title_regex = "ブロイラー.*(累年|飼養戸数・羽数)"
-title_exclude = ["規模別"]
-# 行ラベル例: "002 飼養羽数" / "003 １戸当たりの飼養羽数"（"飼養羽数"を含む） /
-# "005 対前年比_飼養羽数"（同じく"飼養羽数"を含む、単位％）。
-# 両方を明示的に除外しないと"飼養羽数"だけでは複数行にマッチする。
-match = ["飼養羽数"]
-exclude = ["規模", "出荷", "1戸当たり", "１戸当たり", "対前年比"]
 unit = "千羽"
 
-[series.broilers_thousand.search]
-statsCode = "00500222"
-searchWord = "ブロイラー 累年 飼養戸数 羽数"
+[[series.broilers_thousand.sources]]
+# 畜産統計調査 確報 / 累年統計表 ブロイラー 飼養戸数・羽数（全国）（1965〜2015年）
+# 行ラベル例: "002 飼養羽数" / "003 １戸当たりの飼養羽数" / "005 対前年比_飼養羽数"
+id = "0003238299"
+match = ["飼養羽数"]
+exclude = ["規模", "出荷", "1戸当たり", "対前年比"]
+
+[[series.broilers_thousand.sources]]
+# 各年の確報: ブロイラー（令和◯年２月１日現在） 5 飼養戸数・羽数（全国農業地域・都道府県別）
+search = { statsCode = "00500222", searchWord = "ブロイラー 飼養戸数 羽数" }
+title_regex = 'ブロイラー.*飼養戸数・羽数\(全国農業地域・都道府県別\)'
+title_exclude = ["累年", "規模別", "出荷"]
+pick = "all"
+min_table_year = 2024
+year_from = "table"
+labels = ["全国", "飼養羽数"]
+
+[[series.broilers_thousand.sources]]
+# 確報の累年統計表: 5 ブロイラー 飼養戸数・羽数（全国）（平成25年～令和◯年）
+search = { statsCode = "00500222", searchWord = "ブロイラー 累年 飼養戸数 羽数" }
+title_regex = '累年統計表.*ブロイラー ?飼養戸数・羽数\(全国\)'
+pick = "latest"
+labels = ["飼養羽数"]
+
 
 [series.broiler_farms]
 file = "livestock.csv"
 description = "ブロイラー 飼養戸数"
-stats_data_id = "0003238299"
-title_regex = "ブロイラー.*(累年|飼養戸数・羽数)"
-title_exclude = ["規模別"]
-match = ["飼養戸数"]
-exclude = ["規模", "出荷", "1戸当たり", "１戸当たり", "対前年比"]
 unit = "戸"
 
-[series.broiler_farms.search]
-statsCode = "00500222"
-searchWord = "ブロイラー 累年 飼養戸数 羽数"
+[[series.broiler_farms.sources]]
+id = "0003238299"
+match = ["飼養戸数"]
+exclude = ["規模", "出荷", "1戸当たり", "対前年比"]
+
+[[series.broiler_farms.sources]]
+search = { statsCode = "00500222", searchWord = "ブロイラー 飼養戸数 羽数" }
+title_regex = 'ブロイラー.*飼養戸数・羽数\(全国農業地域・都道府県別\)'
+title_exclude = ["累年", "規模別", "出荷"]
+pick = "all"
+min_table_year = 2024
+year_from = "table"
+labels = ["全国", "飼養戸数"]
+
+[[series.broiler_farms.sources]]
+search = { statsCode = "00500222", searchWord = "ブロイラー 累年 飼養戸数 羽数" }
+title_regex = '累年統計表.*ブロイラー ?飼養戸数・羽数\(全国\)'
+pick = "latest"
+labels = ["飼養戸数"]
+
 
 [series.pigs_thousand]
 file = "livestock.csv"
 description = "豚 飼養頭数（総数）"
-# 「畜産統計調査 長期累年 / 豚飼養戸数･頭数累年統計 全国(昭和35年～平成31年)」
-stats_data_id = "0001884287"
-title_regex = "豚.*(累年|飼養戸数・頭数)"
-title_exclude = ["規模別"]
-# 行ラベル例（表0001884287）: "003 飼養頭数_計"（目的の行）のほか
-# "004 子取り用めす豚" "005 種おす豚" "006 肥育豚" "007 その他"
-# "008〜011 6ヶ月未満/6ヶ月以上の内訳" "012 1戸当たり飼養頭数" が並ぶため、
-# それらを漏れなく除外する。
-match = ["飼養頭数"]
-exclude = ["規模", "子取り", "肥育", "種おす", "経営タイプ", "小計", "その他", "6か月", "6カ月", "6ヶ月", "1戸当たり", "１戸当たり"]
 unit = "千頭"
 
-[series.pigs_thousand.search]
-statsCode = "00500222"
-searchWord = "豚 累年 飼養戸数 頭数"
+[[series.pigs_thousand.sources]]
+# 畜産統計調査 長期累年 / 豚飼養戸数･頭数累年統計 全国(昭和35年～平成31年)
+# 行ラベル例: "003 飼養頭数_計"（目的の行）のほか "004 子取り用めす豚" "005 種おす豚"
+# "006 肥育豚" "007 その他" "008〜011 6ヶ月未満/6ヶ月以上の内訳" "012 1戸当たり飼養頭数"
+id = "0001884287"
+match = ["飼養頭数"]
+exclude = ["規模", "子取り", "肥育", "種おす", "経営タイプ", "小計", "その他", "6か月", "1戸当たり"]
+
+[[series.pigs_thousand.sources]]
+# 各年の確報: 豚（令和◯年２月１日現在） 3-1 全国農業地域・都道府県別飼養戸数・頭数
+search = { statsCode = "00500222", searchWord = "豚 飼養戸数 頭数" }
+title_regex = '豚.*全国農業地域・都道府県別 ?飼養戸数・頭数'
+title_exclude = ["累年", "規模別", "経営タイプ", "経営組織"]
+pick = "all"
+min_table_year = 2024
+year_from = "table"
+labels = ["全国", "飼養頭数_計"]
+
+[[series.pigs_thousand.sources]]
+# 確報の累年統計表: 3 豚 飼養戸数・頭数（全国）（昭和35年～令和◯年）
+search = { statsCode = "00500222", searchWord = "豚 累年 飼養戸数 頭数" }
+title_regex = '累年統計表.*豚 ?飼養戸数・頭数\(全国\)'
+pick = "latest"
+labels = ["飼養頭数_計"]
+
 
 [series.sows_thousand]
 file = "livestock.csv"
 description = "子取り用めす豚（母豚）頭数"
-stats_data_id = "0001884287"
-title_regex = "豚.*(累年|飼養戸数・頭数)"
-title_exclude = ["規模別"]
-# 行ラベル例: "004 飼養頭数_子取り用めす豚"（総数、目的の行）と
-# "010 飼養頭数_6ヶ月以上_子取り用めす豚"（6ヶ月以上のみの内数）の
-# 2つが"子取り用めす豚"にマッチするため、後者を除外して総数を残す。
-match = ["子取り用めす豚"]
-exclude = ["規模", "小計", "6か月", "6カ月", "6ヶ月", "1戸当たり", "１戸当たり", "戸数"]
 unit = "千頭"
 
-[series.sows_thousand.search]
-statsCode = "00500222"
-searchWord = "豚 累年 飼養戸数 頭数"
+[[series.sows_thousand.sources]]
+# 行ラベル例: "004 飼養頭数_子取り用めす豚"（総数、目的の行）と
+# "010 飼養頭数_6ヶ月以上_子取り用めす豚"（6ヶ月以上のみの内数）
+id = "0001884287"
+match = ["子取り用めす豚"]
+exclude = ["規模", "小計", "6か月", "1戸当たり", "戸数", "割合"]
+
+[[series.sows_thousand.sources]]
+search = { statsCode = "00500222", searchWord = "豚 飼養戸数 頭数" }
+title_regex = '豚.*全国農業地域・都道府県別 ?飼養戸数・頭数'
+title_exclude = ["累年", "規模別", "経営タイプ", "経営組織"]
+pick = "all"
+min_table_year = 2024
+year_from = "table"
+labels = ["全国", "飼養頭数_子取り用めす豚"]
+
+[[series.sows_thousand.sources]]
+search = { statsCode = "00500222", searchWord = "豚 累年 飼養戸数 頭数" }
+title_regex = '累年統計表.*豚 ?飼養戸数・頭数\(全国\)'
+pick = "latest"
+labels = ["飼養頭数_子取り用めす豚"]
+
 
 [series.pig_farms]
 file = "livestock.csv"
 description = "豚 飼養戸数"
-stats_data_id = "0001884287"
-title_regex = "豚.*(累年|飼養戸数・頭数)"
-title_exclude = ["規模別"]
-match = ["飼養戸数"]
-exclude = ["規模", "経営タイプ", "子取り", "肥育", "小計", "1戸当たり", "１戸当たり"]
 unit = "戸"
 
-[series.pig_farms.search]
-statsCode = "00500222"
-searchWord = "豚 累年 飼養戸数 頭数"
+[[series.pig_farms.sources]]
+id = "0001884287"
+match = ["飼養戸数"]
+exclude = ["規模", "経営タイプ", "子取り", "肥育", "小計", "1戸当たり"]
+
+[[series.pig_farms.sources]]
+search = { statsCode = "00500222", searchWord = "豚 飼養戸数 頭数" }
+title_regex = '豚.*全国農業地域・都道府県別 ?飼養戸数・頭数'
+title_exclude = ["累年", "規模別", "経営タイプ", "経営組織"]
+pick = "all"
+min_table_year = 2024
+year_from = "table"
+labels = ["全国", "飼養戸数"]
+
+[[series.pig_farms.sources]]
+search = { statsCode = "00500222", searchWord = "豚 累年 飼養戸数 頭数" }
+title_regex = '累年統計表.*豚 ?飼養戸数・頭数\(全国\)'
+pick = "latest"
+labels = ["飼養戸数"]
+
 
 # ---------------------------------------------------------------- 屠殺数
-# 畜産物流通調査（統計コード 00500227）
+# 畜産物流通調査（統計コード 00500227）。暦年。
 
 [series.broilers_slaughtered_thousand]
 file = "slaughter.csv"
 description = "ブロイラー（肉用若鶏）処理羽数"
-# 「食鳥流通累年統計 食鳥処理場調査（ブロイラー）処理量」— この表は
-# 鳥種がタイトルで固定（行ラベルには"肉用若鶏"等の文字列は出てこない）。
-# 行ラベル例: "100 羽数 100 全ての食鳥処理場 00000 全国 2017 ... yearly"
-# 同名タイトルで都道府県別の別表も多数ヒットするため、確認済みの全国表を直接指定。
-stats_data_id = "0003368799"
-title_regex = "食鳥.*処理量.*ブロイラー"
-title_exclude = ["規模別", "月別"]
-match = ["羽数", "全ての食鳥処理場", "全国"]
-exclude = ["重量", "規模", "戸数", "月別"]
 unit = "千羽"
 
-[series.broilers_slaughtered_thousand.search]
-statsCode = "00500227"
-searchWord = "食鳥 処理場調査 ブロイラー 処理量 累年"
+[[series.broilers_slaughtered_thousand.sources]]
+# 畜産物流通調査 長期累年 / 食鳥流通累年統計 食鳥処理場調査（ブロイラー）処理量
+# この表は鳥種が題名で固定（行ラベルには "肉用若鶏" は出てこない）。
+# 行ラベル例: "100 羽数 100 全ての食鳥処理場 00000 全国 2017"
+id = "0003368799"
+match = ["羽数", "全ての食鳥処理場", "全国"]
+exclude = ["重量", "規模", "戸数", "月別"]
+
+[[series.broilers_slaughtered_thousand.sources]]
+# 各年の確報: 食鳥流通統計調査 食鳥の処理羽数及び処理重量（1表に直近5年分）
+search = { statsCode = "00500227", searchWord = "食鳥の処理羽数及び処理重量" }
+title_regex = "食鳥の処理羽数及び処理重量"
+pick = "all"
+labels = ["肉用若鶏_羽数"]
+
 
 [series.layers_culled_thousand]
 file = "slaughter.csv"
 description = "廃鶏（成鶏）処理羽数"
-# 「食鳥 処理場調査 処理量 累年」で見つかる長期累年表はすべて
-# ブロイラー専用（0003368799とその都道府県別版のみ、49件確認）で、
-# 廃鶏/成鶏版の対応表がこの検索経路には存在しないと判明。
-# 自動取得を断念し、暫定シードデータのまま運用する
-# （data/README.md に出典・確認済み値を記載済み）。
-stats_data_id = ""
-title_regex = "$^"
-title_exclude = []
-match = ["廃鶏"]
-exclude = []
 unit = "千羽"
+# 廃鶏には長期累年表が無い（食鳥流通累年統計はブロイラーのみ）。
+# 各年の確報の表を重ねて作るので、DBに登録のある平成28年版（2012年〜）からになる。
 
-[series.layers_culled_thousand.search]
-statsCode = "00500227"
-searchWord = "食鳥 処理場調査 処理量 累年"
+[[series.layers_culled_thousand.sources]]
+search = { statsCode = "00500227", searchWord = "食鳥の処理羽数及び処理重量" }
+title_regex = "食鳥の処理羽数及び処理重量"
+pick = "all"
+labels = ["廃鶏_羽数"]
+
 
 [series.pigs_slaughtered_thousand]
 file = "slaughter.csv"
 description = "豚 と畜頭数"
-# 【要更新】この統計表は2017年（平成29年）までで更新が止まっている。
-# 確報の最新は「畜産物と畜（処理）頭羽数及び生産量（明治10年～令和5年）」
-# （e-Stat stat_infid=000040188155、2025-04-30公表、令和5年＝2023年まで）。
-# data/slaughter.csv の2018〜2023年はそちらから手で入れたシード値なので、
-# この stats_data_id のまま取得を走らせると2017年までに巻き戻る。
-# APIのstatsDataIdは --discover で特定し直すこと。
-# 「畜産物流通調査 長期累年 / と畜頭数及びと畜場数累年統計」
-# （都道府県別出荷頭数・枝肉生産量の類似表と区別して確定）
-stats_data_id = "0003368795"
-title_regex = "と畜頭数及びと畜場数累年統計"
-title_exclude = []
-# 行ラベル例: "310 と畜場数 00000 全国 2017年"（場数）のほか、種別の
-# と畜頭数（牛・馬・豚 …、単位[頭]）が並ぶ。豚の全国頭数だけを一意に取る。
-# 「頭数」という語は行ラベルに含まれないため match には入れない。
-match = ["豚", "全国"]
-exclude = ["と畜場数", "場数", "都道府県", "月別", "牛", "馬", "めん羊", "山羊", "やぎ"]
 unit = "千頭"
 
-[series.pigs_slaughtered_thousand.search]
-statsCode = "00500227"
-searchWord = "と畜 頭数 累年 全国"
+[[series.pigs_slaughtered_thousand.sources]]
+# 畜産物流通調査 長期累年 / と畜頭数及びと畜場数累年統計（〜平成29年）
+# 行ラベル例: "310 と畜場数 00000 全国 2017年"（場数）のほか、種別の
+# と畜頭数（牛・馬・豚 …、単位[頭]）が並ぶ。豚の全国頭数だけを一意に取る。
+id = "0003368795"
+match = ["豚", "全国"]
+exclude = ["と畜場数", "場数", "都道府県", "月別", "牛", "馬", "めん羊", "山羊", "やぎ"]
+
+[[series.pigs_slaughtered_thousand.sources]]
+# 各年の確報: と畜場統計調査 全国農業地域別及びと畜場区分別と畜場数及びと畜頭数
+# 1表が1年分で、行に年が書かれていないため、表の調査年を使う。
+search = { statsCode = "00500227", searchWord = "と畜場区分別と畜場数及びと畜頭数" }
+title_regex = "と畜場区分別と畜場数及びと畜頭数"
+pick = "all"
+year_from = "table"
+labels = ["全国", "豚"]
+
 
 # ---------------------------------------------------------------- 人口
-# 人口推計（統計コード 00200524）
+# 人口推計（統計コード 00200524）は、長期時系列がファイル提供のみでDBに無い。
+# 国勢調査と人口推計の総人口をまとめた「社会・人口統計体系」の表を使う。
+# 各年10月1日現在。1975年以降。それより前は data/population.csv の値を残す。
 
 [series.population_thousand]
 file = "population.csv"
 description = "日本の総人口（各年10月1日現在）"
-stats_data_id = ""
-title_regex = "長期時系列|総人口"
-match = ["総人口", "男女計"]
-exclude = ["日本人人口", "都道府県", "月"]
 unit = "千人"
 
-[series.population_thousand.search]
-statsCode = "00200524"
-searchWord = "長期時系列"
+[[series.population_thousand.sources]]
+# 社会・人口統計体系 都道府県データ 基礎データ / Ａ 人口・世帯
+# 全都道府県×約600項目の大きな表なので、総人口（A1101）・全国（00000）だけを取る。
+id = "0000010101"
+select = { cat01 = "A1101", area = "00000" }
+labels = ["全国", "A1101_総人口"]
