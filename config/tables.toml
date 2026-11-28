@@ -71,6 +71,10 @@ search = { statsCode = "00500222", searchWord = "採卵鶏 累年 飼養戸数 �
 title_regex = '累年統計表.*採卵鶏 ?飼養戸数・羽数\(全国\)'
 pick = "latest"
 labels = ["飼養羽数_採卵鶏(種鶏を除く)_成鶏めす(6か月以上)"]
+# この表は1997年だけ「平成9年」と「平成9年(新)」の2行を持つ（1998年からの調査対象
+# 変更に合わせ、新しい定義で数え直した値を併記している）。長期累年表と同じ旧定義の
+# 行を採る。
+exclude = ["(新)"]
 
 
 [series.layer_farms]
@@ -102,6 +106,7 @@ search = { statsCode = "00500222", searchWord = "採卵鶏 累年 飼養戸数 �
 title_regex = '累年統計表.*採卵鶏 ?飼養戸数・羽数\(全国\)'
 pick = "latest"
 labels = ["飼養戸数_採卵鶏(種鶏のみの飼養者を除く)"]
+exclude = ["(新)"]
 
 
 [series.broilers_thousand]

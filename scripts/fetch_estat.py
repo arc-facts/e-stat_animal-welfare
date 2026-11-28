@@ -284,8 +284,9 @@ def series_sources(spec: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- 値を取り出す
 
-def read_table(client: EstatClient, table: dict, src: dict, target_unit: str, name: str) -> dict[int, float]:
-    """統計表1つから、条件に合う行の値を年ごとに取り出す。"""
+def read_table(client: EstatClient, table: dict, src: dict, target_unit: str, name: str,
+               lo: int | None = None, hi: int | None = None) -> dict[int, float]:
+    """統計表1つから、条件に合う行の値を年ごとに取り出す。lo〜hi の外の年は読まない。"""
     kwargs = {"rule": src.get("rule", DEFAULT_RULE)}
     if src.get("select"):
         kwargs["select"] = src["select"]
@@ -316,7 +317,7 @@ def read_table(client: EstatClient, table: dict, src: dict, target_unit: str, na
         for year, raw, unit_label in iter_points(row):
             if use_table_year or year is None:
                 year = table.get("year")
-            if year is None:
+            if year is None or (lo is not None and year < lo) or (hi is not None and year > hi):
                 continue
             value = to_number(raw)
             if value is None:
@@ -375,11 +376,19 @@ def fetch_series(client: EstatClient, name: str, spec: dict) -> tuple[dict[int, 
     merged: dict[int, float] = {}
     used: list[dict] = []
     for src in series_sources(spec):
+        lows = [v for v in (spec.get("min_year"), src.get("min_year")) if v is not None]
+        highs = [v for v in (spec.get("max_year"), src.get("max_year")) if v is not None]
+        lo, hi = (max(lows) if lows else None), (min(highs) if highs else None)
         for table in resolve_tables(client, src, name):
-            by_year = read_table(client, table, src, target_unit, name)
-            lo, hi = src.get("min_year"), src.get("max_year")
-            by_year = {y: v for y, v in by_year.items()
-                       if (lo is None or y >= lo) and (hi is None or y <= hi)}
+            try:
+                by_year = read_table(client, table, src, target_unit, name, lo, hi)
+            except EstatError as e:
+                if "条件に合う行がありません" in str(e) and (lo is not None or hi is not None):
+                    # その表が対象期間の年を持っていないだけのことが多いが、条件の書き間違いでも
+                    # ここに来るので、黙って飛ばさず表示する
+                    print(f"    表 {table['id']}: 対象期間（{lo or ''}〜{hi or ''}年）に条件の合う値なし")
+                    continue
+                raise
             merged.update(by_year)   # 後ろの表（新しい公表）が同じ年を上書きする
             if by_year:
                 used.append({"id": table["id"], "title": table["title"],
@@ -387,9 +396,6 @@ def fetch_series(client: EstatClient, name: str, spec: dict) -> tuple[dict[int, 
                 print(f"    表 {table['id']}: {min(by_year)}〜{max(by_year)}年（{len(by_year)} 年分）"
                       f" {table['title'][:60]}")
 
-    lo, hi = spec.get("min_year"), spec.get("max_year")
-    merged = {y: v for y, v in merged.items()
-              if (lo is None or y >= lo) and (hi is None or y <= hi)}
     if not merged:
         raise EstatError(f"{name}: 取得できた値がありません。")
     check_plausible(name, merged)
