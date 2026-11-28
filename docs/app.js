@@ -160,6 +160,7 @@
           FC_ICON[c.checked ? "ok" : "wait"] + esc(c.claim) + '</span><span class="fc-pop-meta">' +
           id + "・" + when + "・" + src + "</span>" +
           (c.location ? '<span class="fc-pop-meta">確認箇所: ' + esc(c.location) + "</span>" : "") +
+          (c.note ? '<span class="fc-pop-meta">' + esc(c.note) + "</span>" : "") +
           (c.stale ? '<span class="fc-pop-meta">' + esc(c.stale) + "</span>" : "") + "</li>";
       });
       html += "</ul>";

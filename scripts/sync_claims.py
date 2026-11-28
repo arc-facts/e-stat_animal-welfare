@@ -65,6 +65,7 @@ OUT_XLSX = ROOT / "build" / "claim-import.xlsx"
 STATUS = ROOT / "data" / "claim_status.csv"
 STATEMENTS = ROOT / "data" / "statements.csv"
 STATEMENT_STATUS = ROOT / "data" / "statement_status.csv"
+CARRYOVER = ROOT / "data" / "check_carryover.csv"
 
 SHEET_ID = "1apK7BnjQYV4SzgDQ38D3_I10LEsSVJYcshWpsQdL1YQ"
 TAB = "claim"                                   # 単数。シート側のタブ名と一致させる
@@ -142,6 +143,28 @@ def signature(row: dict, watch: list[str]) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
 
 
+def read_carryover() -> set[tuple[str, str, str]]:
+    """チェックの引き継ぎ（data/check_carryover.csv）。
+
+    確認箇所やリンクを直すと、ふつうは前のチェックを外す。ただし「同じ統計の PDF 版から
+    データベースの表にリンクを替えただけで、主張の値は変わらない」ような場合は、
+    人が判断して前のチェックを引き継げる。そのとき (ID, 直す前の文面の指紋, 直した後の
+    文面の指紋) をここに書く。直した後の文面がさらに変われば、引き継ぎは効かなくなる。
+    """
+    if not CARRYOVER.exists():
+        return set()
+    with open(CARRYOVER, newline="", encoding="utf-8") as f:
+        return {(r["id"], r["from_sig"], r["to_sig"]) for r in csv.DictReader(f)}
+
+
+def differs(prev: dict, d: dict, key: str, watch: list[str], carry: set) -> bool:
+    """シートの行（prev）の文面が、今の定義（d）と違っていて、チェックを引き継げないか。"""
+    # シートにまだ無い列（新しく足した列）は比べない
+    if not any(k in prev and not same(prev[k], d.get(k, "")) for k in watch):
+        return False
+    return (d[key], signature(prev, watch), signature(d, watch)) not in carry
+
+
 def merge(sheet: dict[str, dict], defs: list[dict], key: str, fields: list[str],
           watch: list[str]) -> tuple[list[dict], list[str]]:
     """定義を最新にし、検証列（ボランティアの記入）はシートのものを保つ。
@@ -150,13 +173,13 @@ def merge(sheet: dict[str, dict], defs: list[dict], key: str, fields: list[str],
     返り値は（行のリスト, チェックを外した行のID）。
     """
     out, reset = [], []
+    carry = read_carryover()
     for d in defs:
         row = {k: d.get(k, "") for k in fields}
         prev = sheet.get(d[key]) or {}
         for k in VERIFICATION:
             row[k] = prev.get(k, "")
-        # シートにまだ無い列（新しく足した列）は比べない
-        changed = prev and any(k in prev and not same(prev[k], d.get(k, "")) for k in watch)
+        changed = prev and differs(prev, d, key, watch, carry)
         if changed and any(row[k].strip() and row[k].strip().upper() != "FALSE"
                            for k in ("checked", "checked_by", "checked_on")):
             row.update(checked="FALSE", checked_by="", checked_on="")
@@ -393,6 +416,7 @@ def write_status(path: Path, key: str, defs: list[dict], sheet: dict[str, dict],
     if path.exists():
         with open(path, newline="", encoding="utf-8") as f:
             prev = {r[key]: r for r in csv.DictReader(f)}
+    carry = read_carryover()
     info: dict[str, list[str]] = {"checked": [], "outdated": [], "kept": []}
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")
@@ -404,14 +428,14 @@ def write_status(path: Path, key: str, defs: list[dict], sheet: dict[str, dict],
                 p = prev.get(cid, {})
                 # sig 列が無いのは、この列を足す前に書き出したファイル。その時点の文面への
                 # チェックなので、そのまま引き継ぐ
-                ok = p.get("checked") == "TRUE" and p.get("sig", sig) == sig
+                old = p.get("sig", sig)
+                ok = p.get("checked") == "TRUE" and (old == sig or (cid, old, sig) in carry)
                 when = p.get("checked_on", "") if ok else ""
                 if ok:
                     info["kept"].append(cid)
             else:
                 ok = r.get("checked", "").strip().upper() == "TRUE"
-                # シートにまだ無い列（新しく足した列）は比べない（build の merge と同じ判定）
-                if ok and any(k in r and not same(r[k], d.get(k, "")) for k in watch):
+                if ok and differs(r, d, key, watch, carry):   # build の merge と同じ判定
                     ok = False
                     info["outdated"].append(cid)
                 when = normalize_date(r.get("checked_on", "")) if ok else ""

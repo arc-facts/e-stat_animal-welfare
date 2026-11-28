@@ -13,7 +13,7 @@ import csv
 import json
 from pathlib import Path
 
-from sync_claims import CLAIM_WATCH, STATEMENT_WATCH, signature
+from sync_claims import CARRYOVER, CLAIM_WATCH, STATEMENT_WATCH, read_carryover, signature
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -300,7 +300,20 @@ def still_valid(status_row: dict, definition: dict, watch: list[str]) -> bool:
     ここで今の文面の指紋と比べ、違えば未確認として扱う。sig の無い古いファイルはそのまま通す。
     """
     sig = status_row.get("sig")
-    return not sig or sig == signature(definition, watch)
+    if not sig:
+        return True
+    now = signature(definition, watch)
+    # 引き継ぎ（check_carryover.csv）: リンクだけ替えて値は変わらない、と人が判断したもの
+    key = definition.get("claim_id") or definition.get("statement_id")
+    return sig == now or (key, sig, now) in read_carryover()
+
+
+def carryover_notes() -> dict[tuple[str, str], str]:
+    """引き継いだチェックに添える説明。（ID, 今の文面の指紋）→ 説明。"""
+    if not CARRYOVER.exists():
+        return {}
+    with open(CARRYOVER, newline="", encoding="utf-8") as f:
+        return {(r["id"], r["to_sig"]): r["note"] for r in csv.DictReader(f) if r.get("note")}
 
 
 def read_claims() -> dict[str, dict]:
@@ -323,6 +336,7 @@ def read_claims() -> dict[str, dict]:
         with open(sources_path, newline="", encoding="utf-8") as f:
             titles = {r["source_id"]: r["title"] for r in csv.DictReader(f)}
     stale = check_bindings()
+    notes = carryover_notes()
     out: dict[str, dict] = {}
     with open(DATA_DIR / "claims.csv", newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -347,6 +361,10 @@ def read_claims() -> dict[str, dict]:
                 rec["derived_from"] = r["derived_from"].split()
             if rec["checked"] and st.get("checked_on"):
                 rec["checked_on"] = st["checked_on"]
+            # 確認したときの資料と今のリンク先が違う場合は、そのことを吹き出しに出す
+            note = notes.get((r["claim_id"], signature(r, CLAIM_WATCH)))
+            if rec["checked"] and note:
+                rec["note"] = note
             out[r["claim_id"]] = rec
     return out
 
