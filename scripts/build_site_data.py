@@ -13,6 +13,8 @@ import csv
 import json
 from pathlib import Path
 
+from sync_claims import CLAIM_WATCH, STATEMENT_WATCH, signature
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 OUT = ROOT / "docs" / "data" / "data.json"
@@ -232,6 +234,75 @@ def read_sow_cycle() -> dict[str, float]:
     return out
 
 
+def check_bindings() -> dict[str, str]:
+    """主張が述べている数値を、実データと突き合わせる。食い違う主張のIDと理由を返す。
+
+    統計値は e-Stat API から毎月取り直すので、ボランティアが確認したあとで値が改定
+    されたり、新しい年が加わってサイトの表示が次の年に進んだりする。そのとき
+    「確認済み」のマークが別の数字に付いたまま残らないよう、data/claim_bindings.csv に
+    「この主張は、どのCSVのどの値のことか」を書いておき、ここで照らし合わせる。
+
+      key     行を1つに決める条件（例: year=2024、species=layer;year=2022）
+      column  値の列
+      value   主張が述べている値（CSVと同じ単位）
+      latest  1 なら「その系列の最新年の値」として述べている主張。
+              より新しい年がCSVに入ったら、サイトの表示が変わるので食い違いとする
+    """
+    path = DATA_DIR / "claim_bindings.csv"
+    if not path.exists():
+        return {}
+    tables: dict[str, list[dict]] = {}
+    stale: dict[str, str] = {}
+    with open(path, newline="", encoding="utf-8") as f:
+        bindings = list(csv.DictReader(f))
+    for b in bindings:
+        cid = b["claim_id"]
+        if cid in stale:
+            continue
+        name = b["file"]
+        if name not in tables:
+            with open(DATA_DIR / name, newline="", encoding="utf-8") as f:
+                tables[name] = list(csv.DictReader(f))
+        cond = dict(kv.split("=", 1) for kv in b["key"].split(";") if kv)
+        col = b["column"]
+        hits = [r for r in tables[name] if all(r.get(k, "") == v for k, v in cond.items())]
+        actual = _parse_number(hits[0].get(col)) if len(hits) == 1 else None
+        want = float(b["value"])
+        label = "・".join(cond.values())
+        if actual is None:
+            stale[cid] = f"データに {label} の値がありません（{name} の {col}）"
+        elif abs(actual - want) > 1e-6 * max(1.0, abs(want)):
+            stale[cid] = (f"データが更新されています（{label}: 台帳の値 {want:g} → 現在 {actual:g}）。"
+                          "主張を直して確認し直す必要があります")
+        elif b.get("latest", "").strip() == "1" and "year" in cond:
+            others = {k: v for k, v in cond.items() if k != "year"}
+            years = [int(r["year"]) for r in tables[name]
+                     if all(r.get(k, "") == v for k, v in others.items())
+                     and _parse_number(r.get(col)) is not None]
+            if years and max(years) > int(cond["year"]):
+                stale[cid] = (f"より新しい {max(years)} 年のデータが入っています（主張は {cond['year']} 年の値）。"
+                              "主張を直して確認し直す必要があります")
+    return stale
+
+
+def _parse_number(raw: object) -> float | None:
+    try:
+        return float(str(raw).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def still_valid(status_row: dict, definition: dict, watch: list[str]) -> bool:
+    """チェックが今の文面に対するものか。
+
+    data/*_status.csv の sig は、そのチェックが対象にした文面の指紋（sync_claims.py が書く）。
+    台帳の文面をあとから直した場合、次の書き出しまでは古いチェックがファイルに残るので、
+    ここで今の文面の指紋と比べ、違えば未確認として扱う。sig の無い古いファイルはそのまま通す。
+    """
+    sig = status_row.get("sig")
+    return not sig or sig == signature(definition, watch)
+
+
 def read_claims() -> dict[str, dict]:
     """主張の台帳と、人による確認の状態。
 
@@ -251,12 +322,21 @@ def read_claims() -> dict[str, dict]:
     if sources_path.exists():
         with open(sources_path, newline="", encoding="utf-8") as f:
             titles = {r["source_id"]: r["title"] for r in csv.DictReader(f)}
+    stale = check_bindings()
     out: dict[str, dict] = {}
     with open(DATA_DIR / "claims.csv", newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             st = status.get(r["claim_id"], {})
             rec = {"claim": r["claim"], "kind": r.get("kind") or "事実",
-                   "checked": st.get("checked", "").upper() == "TRUE"}
+                   "checked": st.get("checked", "").upper() == "TRUE"
+                              and still_valid(st, r, CLAIM_WATCH)}
+            if r["claim_id"] in stale:
+                # 実データと食い違う主張は、シートにチェックがあっても確認済みとして扱わない
+                rec["checked"] = False
+                rec["stale"] = stale[r["claim_id"]]
+                # GitHub Actions のログで目に付くようにする
+                print(f"::warning::主張 {r['claim_id']} は実データと食い違うため未確認として扱います: "
+                      f"{stale[r['claim_id']]}")
             if r.get("source_url"):
                 rec["source_url"] = r["source_url"].strip()
             if titles.get(r.get("source_id", "")):
@@ -290,7 +370,8 @@ def read_statements() -> dict[str, dict]:
     with open(path, newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             st = status.get(r["statement_id"], {})
-            rec = {"checked": st.get("checked", "").upper() == "TRUE"}
+            rec = {"checked": st.get("checked", "").upper() == "TRUE"
+                              and still_valid(st, r, STATEMENT_WATCH)}
             if rec["checked"] and st.get("checked_on"):
                 rec["checked_on"] = st["checked_on"]
             out[r["statement_id"]] = rec

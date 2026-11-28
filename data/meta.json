@@ -1,11 +1,11 @@
 {
   "provisional": false,
   "generated_at": "2026-11-28T09:38:58+00:00",
-  "note": "掲載値は政府統計の確報値のみ。確定値が未取得・未公表の年次は空欄（推計で補完しない）。scripts/fetch_estat.py を ESTAT_APP_ID 付きで実行すると e-Stat API から確報値を取得・更新する。provisional は未取得系列が残っている間 true。",
+  "note": "掲載値は政府統計の確報値のみ。確定値が未取得・未公表の年次は空欄（推計で補完しない）。飼養数・屠殺数・人口は scripts/fetch_estat.py が e-Stat API から取得する。api に系列ごとの取得元の統計表と、API に無く手入力で残っている年（manual_years）を記録する。provisional は取得に失敗した系列が残っている間 true。",
   "sources": {
     "livestock": "農林水産省「畜産統計調査」（統計コード 00500222）",
     "slaughter": "農林水産省「畜産物流通調査（と畜・食鳥流通統計）」（統計コード 00500227）",
-    "population": "総務省統計局「人口推計」（各年10月1日現在、統計コード 00200524）",
+    "population": "総務省統計局「人口推計」・国勢調査（各年10月1日現在）。e-Stat「社会・人口統計体系」の総人口（統計表 0000010101）から取得",
     "euthanasia": "環境省「犬・猫の引取り及び負傷動物の収容状況」（各年度、殺処分数）",
     "cagefree": "政府統計に系列がないため民間・大学の調査による推計。アニマルライツセンター「ケージフリー羽数調査」、麻布大学 大木茂「ケージフリー採卵養鶏調査」報告書（2025.8）、World Egg Organization",
     "cagefree_world": "Our World in Data「Share of egg-laying hens in cage-free systems」（CC BY）。日本のみアニマルライツセンター2025年調査",

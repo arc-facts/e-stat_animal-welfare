@@ -19,7 +19,7 @@ e-Stat API へのアクセスには [pyestat](https://github.com/khaym/pyestat)
 ## 構成
 
 ```
-data/                  元データ CSV（暫定シード値。API 取得で上書きされる）
+data/                  元データ CSV（政府統計は e-Stat API から取得。data/README.md 参照）
 config/tables.toml     取得する e-Stat 統計表と系列の定義
 scripts/fetch_estat.py     e-Stat API から data/*.csv を更新
 scripts/build_site_data.py data/*.csv → docs/data/data.json
@@ -49,6 +49,8 @@ pip install -r requirements.txt
 
 # e-Stat API からデータ取得（要 API キー）
 ESTAT_APP_ID=あなたのappId python scripts/fetch_estat.py
+# 取得した値と現在の CSV の差だけを見る（何も書き換えない）
+ESTAT_APP_ID=あなたのappId python scripts/fetch_estat.py --dry-run
 # 統計表IDの候補を探す場合
 ESTAT_APP_ID=あなたのappId python scripts/fetch_estat.py --discover
 
