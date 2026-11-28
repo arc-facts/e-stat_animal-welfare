@@ -1,1 +1,1 @@
-pyestat>=0.3.0
+pyestat==0.3.0
