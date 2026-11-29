@@ -38,6 +38,10 @@
 
 主張や記述の文面が変わったら、前のチェックは新しい文面には当てはまらないので、
 build はその行の checked / checked_by / checked_on を空に戻す（memo は残す）。
+export-status も同じ判定をして、シートの文面がリポジトリより古い行は確認済みとして
+写さない。build とシートへの取り込みが済んでいなくても、サイトのマークは正しく保たれる。
+書き出すファイルの sig 列は、そのチェックが対象にした文面の指紋で、
+build_site_data.py が今の文面と照らし合わせる（食い違えば未確認として扱う）。
 
 シートは「リンクを知っている全員が閲覧可」であればよい（書き込み権限は不要）。
 """
@@ -45,6 +49,7 @@ build はその行の checked / checked_by / checked_on を空に戻す（memo �
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
 import sys
@@ -60,6 +65,7 @@ OUT_XLSX = ROOT / "build" / "claim-import.xlsx"
 STATUS = ROOT / "data" / "claim_status.csv"
 STATEMENTS = ROOT / "data" / "statements.csv"
 STATEMENT_STATUS = ROOT / "data" / "statement_status.csv"
+CARRYOVER = ROOT / "data" / "check_carryover.csv"
 
 SHEET_ID = "1apK7BnjQYV4SzgDQ38D3_I10LEsSVJYcshWpsQdL1YQ"
 TAB = "claim"                                   # 単数。シート側のタブ名と一致させる
@@ -81,6 +87,10 @@ STATEMENT_DEF = ["statement_id", "section", "heading", "text", "claim_ids", "cla
 STATEMENT_TAB_COLS = (["statement_id", "text", "claims", "claims_checked", "claims_unchecked"]
                       + VERIFICATION + ["claim_ids", "check_ids", "section", "heading"])
 CLAIM_ROWS = 1000                               # 数式が見る claim タブの行の範囲（2〜この行）
+# これらの列がシートの値から変わったら、前のチェックは今の文面には当てはまらない。
+# build はその行のチェックを外し、export-status はその行を確認済みとして写さない
+CLAIM_WATCH = ["claim", "location", "source_url", "derived_from"]
+STATEMENT_WATCH = ["text", "claim_ids"]
 
 
 def fetch_tab(tab: str, key: str) -> list[dict] | None:
@@ -127,6 +137,34 @@ def same(a: str, b: str) -> bool:
     return " ".join((a or "").split()) == " ".join((b or "").split())
 
 
+def signature(row: dict, watch: list[str]) -> str:
+    """確認の対象になる文面（watch の列）の指紋。チェックがどの文面に対するものかを記録する。"""
+    text = "\x1f".join(" ".join((row.get(k) or "").split()) for k in watch)
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
+
+
+def read_carryover() -> set[tuple[str, str, str]]:
+    """チェックの引き継ぎ（data/check_carryover.csv）。
+
+    確認箇所やリンクを直すと、ふつうは前のチェックを外す。ただし「同じ統計の PDF 版から
+    データベースの表にリンクを替えただけで、主張の値は変わらない」ような場合は、
+    人が判断して前のチェックを引き継げる。そのとき (ID, 直す前の文面の指紋, 直した後の
+    文面の指紋) をここに書く。直した後の文面がさらに変われば、引き継ぎは効かなくなる。
+    """
+    if not CARRYOVER.exists():
+        return set()
+    with open(CARRYOVER, newline="", encoding="utf-8") as f:
+        return {(r["id"], r["from_sig"], r["to_sig"]) for r in csv.DictReader(f)}
+
+
+def differs(prev: dict, d: dict, key: str, watch: list[str], carry: set) -> bool:
+    """シートの行（prev）の文面が、今の定義（d）と違っていて、チェックを引き継げないか。"""
+    # シートにまだ無い列（新しく足した列）は比べない
+    if not any(k in prev and not same(prev[k], d.get(k, "")) for k in watch):
+        return False
+    return (d[key], signature(prev, watch), signature(d, watch)) not in carry
+
+
 def merge(sheet: dict[str, dict], defs: list[dict], key: str, fields: list[str],
           watch: list[str]) -> tuple[list[dict], list[str]]:
     """定義を最新にし、検証列（ボランティアの記入）はシートのものを保つ。
@@ -135,13 +173,13 @@ def merge(sheet: dict[str, dict], defs: list[dict], key: str, fields: list[str],
     返り値は（行のリスト, チェックを外した行のID）。
     """
     out, reset = [], []
+    carry = read_carryover()
     for d in defs:
         row = {k: d.get(k, "") for k in fields}
         prev = sheet.get(d[key]) or {}
         for k in VERIFICATION:
             row[k] = prev.get(k, "")
-        # シートにまだ無い列（新しく足した列）は比べない
-        changed = prev and any(k in prev and not same(prev[k], d.get(k, "")) for k in watch)
+        changed = prev and differs(prev, d, key, watch, carry)
         if changed and any(row[k].strip() and row[k].strip().upper() != "FALSE"
                            for k in ("checked", "checked_by", "checked_on")):
             row.update(checked="FALSE", checked_by="", checked_on="")
@@ -265,17 +303,38 @@ def cmd_status() -> None:
     # checked_by は表示しない（このスクリプトの出力がログに残るため）
 
 
+def hidden_rows(path: Path, key: str, sheet: dict[str, dict]) -> list[str]:
+    """前回の書き出しでは確認済みだったのに、いまシートから読めない行。
+
+    シートにフィルタが掛かっていると、隠れた行は読み取り結果に出てこない。その状態で作った
+    取り込み用ファイルは、隠れた行のチェックとメモが空になっており、取り込むと記入が消える。
+    """
+    if not path.exists():
+        return []
+    with open(path, newline="", encoding="utf-8") as f:
+        return [r[key] for r in csv.DictReader(f) if r.get("checked") == "TRUE" and r[key] not in sheet]
+
+
 def cmd_build() -> None:
-    sheet = {r["claim_id"]: r for r in fetch_sheet()}
-    st_sheet = {r["statement_id"]: r for r in fetch_statements()}
+    sheet = {r["claim_id"].strip(): r for r in fetch_sheet()}
+    st_sheet = {r["statement_id"].strip(): r for r in fetch_statements()}
+    hidden = hidden_rows(STATUS, "claim_id", sheet) + hidden_rows(STATEMENT_STATUS, "statement_id", st_sheet)
+    if hidden and "--force" not in sys.argv:
+        sys.exit(
+            f"シートから読めない行があります: {', '.join(hidden)}\n"
+            "前回は確認済みだった行です。claim / statement タブにフィルタが掛かっていると、隠れた行は\n"
+            "読めません。このまま取り込み用ファイルを作ると、その行のチェックとメモが空になり、\n"
+            "取り込んだときにボランティアの記入が消えます。\n"
+            "シートのフィルタを解除（データ → フィルタを削除）してから、もう一度実行してください。\n"
+            "行を本当に削除した場合は --force を付けます。"
+        )
     defs = read_definitions()
     stmts = read_statements(defs)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    rows, reset = merge(sheet, claim_rows(defs), "claim_id", CLAIM_TAB,
-                        watch=["claim", "location", "source_url", "derived_from"])
+    rows, reset = merge(sheet, claim_rows(defs), "claim_id", CLAIM_TAB, watch=CLAIM_WATCH)
     st_rows, st_reset = merge(st_sheet, stmts, "statement_id", STATEMENT_TAB_COLS,
-                              watch=["text", "claim_ids"])
+                              watch=STATEMENT_WATCH)
     write_csv(OUT, CLAIM_TAB, rows)
     write_csv(OUT_STATEMENTS, STATEMENT_TAB_COLS,
               [{**r, **statement_formulas(i, xlsx=False)} for i, r in enumerate(st_rows, start=2)])
@@ -340,32 +399,73 @@ def normalize_date(text: str) -> str:
     return f"{m[1]}-{int(m[2]):02d}-{int(m[3]):02d}" if m else ""
 
 
-def write_status(path: Path, key: str, ids: list[str], sheet: dict[str, dict]) -> int:
-    checked = 0
+def write_status(path: Path, key: str, defs: list[dict], sheet: dict[str, dict],
+                 watch: list[str]) -> dict[str, list[str]]:
+    """確認済みかどうかを書き出す。sig 列に、そのチェックが対象にした文面の指紋を残す。
+
+    シートのチェックは、そのとき確認した文面に対するもの。そこで次のように扱う。
+
+      文面が古い行   リポジトリの定義（主張の文面・リンク・確認箇所、記述の文面）がシートの
+                     行と違う。まだ取り込み直していないだけで、チェックは今の文面には
+                     当てはまらないので、確認済みとして写さない。
+      見えない行     シートから読めなかった行。フィルタで絞り込み表示をしている間は、隠れた行が
+                     読み取り結果から消える。チェックが外れたわけではないので、文面が前回の
+                     書き出しから変わっていなければ前回の状態を保つ。
+    """
+    prev: dict[str, dict] = {}
+    if path.exists():
+        with open(path, newline="", encoding="utf-8") as f:
+            prev = {r[key]: r for r in csv.DictReader(f)}
+    carry = read_carryover()
+    info: dict[str, list[str]] = {"checked": [], "outdated": [], "kept": []}
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")
-        w.writerow([key, "checked", "checked_on"])
-        for i in ids:
-            r = sheet.get(i, {})
-            ok = r.get("checked", "").strip().upper() == "TRUE"
-            checked += ok
-            w.writerow([i, "TRUE" if ok else "FALSE",
-                        normalize_date(r.get("checked_on", "")) if ok else ""])
-    return checked
+        w.writerow([key, "checked", "checked_on", "sig"])
+        for d in defs:
+            cid, sig = d[key], signature(d, watch)
+            r = sheet.get(cid)
+            if r is None:
+                p = prev.get(cid, {})
+                # sig 列が無いのは、この列を足す前に書き出したファイル。その時点の文面への
+                # チェックなので、そのまま引き継ぐ
+                old = p.get("sig", sig)
+                ok = p.get("checked") == "TRUE" and (old == sig or (cid, old, sig) in carry)
+                when = p.get("checked_on", "") if ok else ""
+                if ok:
+                    info["kept"].append(cid)
+            else:
+                ok = r.get("checked", "").strip().upper() == "TRUE"
+                if ok and differs(r, d, key, watch, carry):   # build の merge と同じ判定
+                    ok = False
+                    info["outdated"].append(cid)
+                when = normalize_date(r.get("checked_on", "")) if ok else ""
+            if ok:
+                info["checked"].append(cid)
+            w.writerow([cid, "TRUE" if ok else "FALSE", when, sig])
+    return info
+
+
+def report_status(path: Path, name: str, total: int, info: dict[str, list[str]], note: str = "") -> None:
+    print(f"{path} を書き出した（{total} 件、うち確認済み {len(info['checked'])} 件）{note}。")
+    if info["outdated"]:
+        print(f"※ シートの文面が古いため確認済みとして扱わなかった{name}: {', '.join(info['outdated'])}"
+              "（build してシートに取り込み、確認し直す）")
+    if info["kept"]:
+        print(f"※ シートから読めなかったため前回の状態を保った{name}: {', '.join(info['kept'])}"
+              "（シートにフィルタが掛かっていると、隠れた行は読めない）")
 
 
 def cmd_export_status() -> None:
     sheet = {r["claim_id"].strip(): r for r in fetch_sheet()}
     defs = read_definitions()
-    n = write_status(STATUS, "claim_id", [d["claim_id"] for d in defs], sheet)
-    print(f"{STATUS} を書き出した（{len(defs)} 件、うち確認済み {n} 件）。")
+    info = write_status(STATUS, "claim_id", claim_rows(defs), sheet, CLAIM_WATCH)
+    report_status(STATUS, "主張", len(defs), info)
 
     st_sheet = {r["statement_id"].strip(): r for r in fetch_statements()}
-    with open(STATEMENTS, encoding="utf-8") as f:
-        ids = [r["statement_id"] for r in csv.DictReader(f)]
-    n = write_status(STATEMENT_STATUS, "statement_id", ids, st_sheet)
-    note = "" if st_sheet else "（statement タブはまだ無いので、すべて未確認）"
-    print(f"{STATEMENT_STATUS} を書き出した（{len(ids)} 件、うち確認済み {n} 件）{note}。")
+    stmts = read_statements(defs)
+    info = write_status(STATEMENT_STATUS, "statement_id", stmts, st_sheet, STATEMENT_WATCH)
+    report_status(STATEMENT_STATUS, "記述", len(stmts), info,
+                  "" if st_sheet else "（statement タブはまだ無いので、すべて未確認）")
 
 
 if __name__ == "__main__":
