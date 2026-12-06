@@ -14,8 +14,7 @@ Charts API は、グラフのアドレスに .csv / .metadata.json を付ける�
     data/owid_cagefree_meta.json  OWID 側の更新日・次回更新予定・出典の表記
     data/cagefree_world.csv       source が owid の行だけ、year と share_pct を最新年の値に直す
 
-cagefree_world.csv の source が owid でない行（日本＝ARC の調査、韓国＝検疫本部、
-イギリス＝Defra から計算）には触れない。国名（日本語）や出典の説明も書き換えない。
+cagefree_world.csv の source が owid でない行（OWID に無い韓国＝検疫本部の統計）には触れない。国名（日本語）や出典の説明も書き換えない。
 OWID に新しい国が加わったときは、警告を出すだけで行は足さない（国名と出典の説明は人が書く）。
 
 値が変わると、その値に結び付けた主張（data/claim_bindings.csv）は build_site_data.py が
@@ -89,7 +88,7 @@ def update_world(latest: dict[str, dict], dry_run: bool) -> int:
         fields = reader.fieldnames or []
         world = list(reader)
     changed = 0
-    seen = {r["code"] for r in world}     # 別の出典で載せている国（イギリスなど）も「行がある」と数える
+    seen = {r["code"] for r in world}     # 別の出典で載せている国も「行がある」と数える
     for r in world:
         if r["source"] != "owid":
             continue

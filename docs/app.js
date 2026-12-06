@@ -873,12 +873,17 @@
     var det = document.createElement("details");
     det.className = "table-view";
     det.innerHTML = "<summary>データを表で見る（全" + all.length + "件・出典つき）</summary><table><thead>" +
-      "<tr><th>国</th><th>年</th><th>割合</th><th>一次出典</th></tr></thead><tbody>" +
+      "<tr><th>国</th><th>年</th><th>割合</th><th>元の資料</th></tr></thead><tbody>" +
       all.map(function (c) {
         return "<tr><td>" + esc(c.country) + "</td><td>" + c.year + "</td><td>" +
           trim(c.share.toFixed(1)) + "%</td><td>" + esc(CF_BASIS[c.basis] || "—") + "</td></tr>";
       }).join("") + "</tbody></table></details>";
     host.appendChild(det);
+
+    // 出典欄の「◯年◯月◯日更新版」を、取得した OWID 側の更新日に合わせる
+    var upd = document.getElementById("owid-updated");
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((d.owid_cagefree || {}).last_updated || "");
+    if (upd && m) upd.textContent = m[1] + "年" + (+m[2]) + "月" + (+m[3]) + "日";
 
     var sub = document.getElementById("cfworld-sub");
     if (sub) {
@@ -888,8 +893,7 @@
     }
   }
 
-  /* 各国の値がどの一次資料に由来するかの区分。OWIDは集約元であって
-     一次出典ではないため、国ごとの出所を表に出す。 */
+  /* 値は韓国を除いて OWID のもの。OWID が国ごとにどの資料を元にしているかを表に出す。 */
   var CF_BASIS = {
     official_ec: "欧州委員会「Laying hens by way of keeping」",
     official_defra: "英国 Defra「UK egg statistics」",
