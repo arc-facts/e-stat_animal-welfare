@@ -474,6 +474,8 @@ def main() -> None:
         "space_per_hen": read_rows(
             "space_per_hen.csv",
             floats=("cm2", "width_cm", "height_cm"), bools=("outline",)),
+        # 鶏が動作に使う床面積の平均 — Mench & Blatchford (2014)
+        "space_needs": read_rows("space_needs.csv", ints=("cm2",)),
         # ケージフリーへの移行で減る痛みの時間 — Welfare Footprint Institute
         "pain_hours": read_rows(
             "pain_hours.csv", ints=("vs_conventional", "vs_enriched")),
