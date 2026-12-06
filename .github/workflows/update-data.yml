@@ -7,6 +7,14 @@ on:
         description: "fetch_estat.py への追加引数（例: --discover, --only pigs_thousand）"
         required: false
         default: ""
+      faostat_args:
+        description: "fetch_faostat.py への追加引数（例: --dry-run, --peek QCL --peek-params \"area=101&item=1062&year=2021\"）"
+        required: false
+        default: ""
+      skip_estat:
+        description: "true にすると e-Stat の取得を飛ばす（FAOSTAT だけ試すとき）"
+        required: false
+        default: ""
   schedule:
     # 毎月10日 09:00 JST（畜産統計の公表後に月次で追随）
     - cron: "0 0 10 * *"
@@ -20,6 +28,9 @@ jobs:
     env:
       # secrets コンテキストは if: 条件式に直接書けないため、一度 env に写してから判定する
       ESTAT_APP_ID: ${{ secrets.ESTAT_APP_ID }}
+      FAOSTAT_TOKEN: ${{ secrets.FAOSTAT_TOKEN }}
+      FAOSTAT_USERNAME: ${{ secrets.FAOSTAT_USERNAME }}
+      FAOSTAT_PASSWORD: ${{ secrets.FAOSTAT_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,15 +42,22 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Fetch from e-Stat API
-        if: ${{ env.ESTAT_APP_ID != '' }}
+        if: ${{ env.ESTAT_APP_ID != '' && inputs.skip_estat != 'true' }}
         env:
           EXTRA_ARGS: ${{ inputs.extra_args }}
         run: python scripts/fetch_estat.py $EXTRA_ARGS
         continue-on-error: true
 
       - name: Fetch FTE data from e-Stat API
-        if: ${{ env.ESTAT_APP_ID != '' }}
+        if: ${{ env.ESTAT_APP_ID != '' && inputs.skip_estat != 'true' }}
         run: python scripts/fetch_fte.py
+        continue-on-error: true
+
+      - name: Fetch from FAOSTAT API
+        if: ${{ env.FAOSTAT_TOKEN != '' || env.FAOSTAT_USERNAME != '' }}
+        env:
+          FAOSTAT_ARGS: ${{ inputs.faostat_args }}
+        run: python scripts/fetch_faostat.py $FAOSTAT_ARGS
         continue-on-error: true
 
       - name: Warn when ESTAT_APP_ID is missing
@@ -59,6 +77,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "変更なし"
           else
-            git commit -m "data: e-Stat データを更新"
+            git commit -m "data: e-Stat・FAOSTAT のデータを更新"
             git push
           fi
