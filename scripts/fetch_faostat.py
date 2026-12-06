@@ -5,18 +5,22 @@
 取る系列は SERIES に並べる。
 
 使い方:
-    FAOSTAT_TOKEN=xxxx python scripts/fetch_faostat.py            # 取得して CSV を更新
-    FAOSTAT_TOKEN=xxxx python scripts/fetch_faostat.py --dry-run  # 取得して表示するだけ
-    FAOSTAT_TOKEN=xxxx python scripts/fetch_faostat.py --peek QCL --peek-params "area=101&item=1062&year=2021"
-                                                                  # 任意の問い合わせの応答の先頭を見る
+    python scripts/fetch_faostat.py            # 取得して CSV を更新
+    python scripts/fetch_faostat.py --dry-run  # 取得して表示するだけ
+    python scripts/fetch_faostat.py --peek QCL --peek-params "area=101&item=1062&year=2021"
+                                               # 任意の問い合わせの応答の先頭を見る
 
 認証:
-    FAOSTAT_TOKEN  開発者ポータルで得たアクセストークン（Authorization: Bearer で送る）
     FAOSTAT_USERNAME / FAOSTAT_PASSWORD
-                   トークンが無いとき・期限切れのときは、この2つがあればログインして取り直す
+                   FAOSTAT に登録したメールアドレスとパスワード。この2つがあれば、実行のたびに
+                   ログインしてアクセストークンを取り直す（トークンは約1時間で切れるため）
+                       POST https://faostatservices.fao.org/api/v1/auth/login
+                       （username と password をフォームで送る）
+    FAOSTAT_TOKEN  開発者ポータルで得たアクセストークン（Authorization: Bearer で送る）。
+                   上の2つが無いとき、またはログインに失敗したときに使う
     どれもリポジトリには置かない。GitHub Actions では Secrets、手元では環境変数か .env。
 
-トークンの値は表示しない。JWT なら期限（exp）だけを表示する。
+トークンやパスワードの値は表示しない。JWT なら期限（exp）だけを表示する。
 """
 
 from __future__ import annotations
@@ -68,18 +72,24 @@ def load_dotenv() -> None:
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def token_expiry(token: str) -> str:
-    """JWT なら期限を返す（値そのものは出さない）。"""
+def token_exp(token: str) -> float | None:
+    """JWT の期限（exp、UNIX 秒）。JWT でない・読めないときは None。"""
     parts = token.split(".")
     if len(parts) != 3:
-        return "JWT ではない（期限は分からない）"
+        return None
     try:
         pad = parts[1] + "=" * (-len(parts[1]) % 4)
         exp = json.loads(base64.urlsafe_b64decode(pad)).get("exp")
     except Exception:
-        return "JWT の中身を読めない"
-    if not exp:
-        return "期限（exp）の記載なし"
+        return None
+    return float(exp) if exp else None
+
+
+def token_expiry(token: str) -> str:
+    """期限を言葉で返す（値そのものは出さない）。"""
+    exp = token_exp(token)
+    if exp is None:
+        return "期限は分からない（JWT でないか、exp の記載なし）"
     left = int(exp - time.time())
     when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(exp))
     return f"期限 {when}（{'残り' if left > 0 else '切れてから'} {abs(left) // 60} 分）"
@@ -97,27 +107,59 @@ def request(url: str, token: str | None = None, data: bytes | None = None) -> tu
         return e.code, e.read().decode("utf-8", errors="replace")
 
 
-def login(username: str, password: str) -> str | None:
+def login(username: str, password: str) -> list[str]:
+    """ログインしてトークンを得る。Bearer に使える候補を、試す順に返す（失敗なら空）。
+
+    応答は Amazon Cognito の形（AuthenticationResult.AccessToken / IdToken）。
+    どちらを API が受け付けるかは応答からは分からないので、両方を候補にする。
+    """
     body = urllib.parse.urlencode({"username": username, "password": password}).encode()
     status, text = request(f"{BASE}/auth/login", data=body)
-    if status != 200:
-        print(f"ログインに失敗（HTTP {status}）", file=sys.stderr)
-        return None
     try:
-        return json.loads(text)["AuthenticationResult"]["AccessToken"]
-    except Exception:
-        print("ログインの応答にアクセストークンが無い", file=sys.stderr)
-        return None
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        data = {}
+    if status != 200:
+        # 応答の本文はそのまま出さない。エラーの種類だけを出す
+        kind = data.get("__type", "") if isinstance(data, dict) else ""
+        print(f"ログインに失敗（HTTP {status} {kind}）", file=sys.stderr)
+        return []
+    result = data.get("AuthenticationResult", data) if isinstance(data, dict) else {}
+    tokens = [result[k] for k in ("AccessToken", "IdToken", "access_token", "id_token", "token")
+              if isinstance(result, dict) and isinstance(result.get(k), str) and result[k]]
+    if not tokens:
+        print("ログインの応答にトークンが無い", file=sys.stderr)
+    return tokens
 
 
-def get_token() -> str | None:
-    token = os.environ.get("FAOSTAT_TOKEN", "").strip()
-    if token:
-        print("FAOSTAT_TOKEN:", token_expiry(token))
-        return token
+def get_tokens() -> list[str]:
+    """使えるトークンの候補を、試す順に返す。"""
     user, pw = os.environ.get("FAOSTAT_USERNAME", "").strip(), os.environ.get("FAOSTAT_PASSWORD", "")
+    stored = os.environ.get("FAOSTAT_TOKEN", "").strip()
+    tokens: list[str] = []
     if user and pw:
-        return login(user, pw)
+        tokens = login(user, pw)
+        if tokens:
+            print("ログインしてトークンを取得した:", token_expiry(tokens[0]))
+    if stored:
+        exp = token_exp(stored)
+        if exp is not None and exp <= time.time():
+            print("FAOSTAT_TOKEN:", token_expiry(stored), "→ 使わない")
+        else:
+            if not tokens:
+                print("FAOSTAT_TOKEN:", token_expiry(stored))
+            tokens.append(stored)
+    return tokens
+
+
+def working_token(tokens: list[str]) -> str | None:
+    """候補を順に小さな問い合わせで試し、受け付けられた最初のものを返す。"""
+    probe = {"area": "101", "item": "1062", "year": "2021", "area_cs": "FAO", "item_cs": "FAO"}
+    for i, token in enumerate(tokens, 1):
+        status, _ = query("QCL", probe, token)
+        if status == 200:
+            return token
+        print(f"トークンの候補 {i}/{len(tokens)} は受け付けられなかった（HTTP {status}）", file=sys.stderr)
     return None
 
 
@@ -176,9 +218,14 @@ def main() -> int:
     args = ap.parse_args()
 
     load_dotenv()
-    token = get_token()
+    tokens = get_tokens()
+    if not tokens:
+        print("使えるトークンが無い。FAOSTAT_USERNAME と FAOSTAT_PASSWORD（または期限内の "
+              "FAOSTAT_TOKEN）を設定してください。", file=sys.stderr)
+        return 1
+    token = working_token(tokens)
     if not token:
-        print("FAOSTAT_TOKEN（または FAOSTAT_USERNAME / FAOSTAT_PASSWORD）が未設定です。", file=sys.stderr)
+        print("どのトークンも FAOSTAT の API に受け付けられなかった。", file=sys.stderr)
         return 1
 
     if args.peek:

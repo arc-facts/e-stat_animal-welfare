@@ -43,14 +43,15 @@ docs/                  静的サイト（GitHub Pages で公開する本体）
    グラフを自動更新します。キー未設定の間は、公表資料から整理した
    暫定シードデータでサイトが表示されます（ページ上部に注記が出ます）。
 
-3. **（任意）FAOSTAT のアクセストークンを設定**: FAO の統計（`data/faostat.csv`）は
+3. **（任意）FAOSTAT のログイン情報を設定**: FAO の統計（`data/faostat.csv`）は
    `scripts/fetch_faostat.py` が FAOSTAT の API から取ります。
-   [FAOSTAT Developer Portal](https://www.fao.org/faostat/en/#developer-portal) で得た
-   アクセストークンを `FAOSTAT_TOKEN` という名前で Secrets に登録する。
-   トークンは1時間ほどで切れるので、登録したらすぐ `update-data.yml` を手動実行する
-   （`skip_estat` に `true` を入れると FAOSTAT だけ取る）。
-   `FAOSTAT_USERNAME` と `FAOSTAT_PASSWORD` を登録しておくと、スクリプトがログインして
-   トークンを取り直す。トークンやパスワードはリポジトリに置かない（手元では `.env`）。
+   [FAOSTAT Developer Portal](https://www.fao.org/faostat/en/#developer-portal) に登録した
+   メールアドレスを `FAOSTAT_USERNAME`、パスワードを `FAOSTAT_PASSWORD` という名前で
+   Secrets に登録する。スクリプトは実行のたびにログインしてアクセストークンを取り直すので
+   （トークンは1時間ほどで切れる）、毎月の `update-data.yml` がそのまま FAOSTAT も更新します。
+   手動で FAOSTAT だけ取るときは、`update-data.yml` の `skip_estat` に `true` を入れて実行する。
+   `FAOSTAT_TOKEN`（開発者ポータルで得たアクセストークン）は、上の2つが無いときと
+   ログインに失敗したときの予備。トークンやパスワードはリポジトリに置かない（手元では `.env`）。
 
 ## ローカルでの実行
 
