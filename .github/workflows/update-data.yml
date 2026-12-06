@@ -77,6 +77,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "変更なし"
           else
-            git commit -m "data: e-Stat データを更新"
+            git commit -m "data: e-Stat・FAOSTAT のデータを更新"
             git push
           fi

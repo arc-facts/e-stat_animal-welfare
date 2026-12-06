@@ -42,6 +42,15 @@ docs/                  静的サイト（GitHub Pages で公開する本体）
    グラフを自動更新します。キー未設定の間は、公表資料から整理した
    暫定シードデータでサイトが表示されます（ページ上部に注記が出ます）。
 
+3. **（任意）FAOSTAT のアクセストークンを設定**: FAO の統計（`data/faostat.csv`）は
+   `scripts/fetch_faostat.py` が FAOSTAT の API から取ります。
+   [FAOSTAT Developer Portal](https://www.fao.org/faostat/en/#developer-portal) で得た
+   アクセストークンを `FAOSTAT_TOKEN` という名前で Secrets に登録する。
+   トークンは1時間ほどで切れるので、登録したらすぐ `update-data.yml` を手動実行する
+   （`skip_estat` に `true` を入れると FAOSTAT だけ取る）。
+   `FAOSTAT_USERNAME` と `FAOSTAT_PASSWORD` を登録しておくと、スクリプトがログインして
+   トークンを取り直す。トークンやパスワードはリポジトリに置かない（手元では `.env`）。
+
 ## ローカルでの実行
 
 ```bash
