@@ -66,6 +66,7 @@ STATUS = ROOT / "data" / "claim_status.csv"
 STATEMENTS = ROOT / "data" / "statements.csv"
 STATEMENT_STATUS = ROOT / "data" / "statement_status.csv"
 CARRYOVER = ROOT / "data" / "check_carryover.csv"
+BINDINGS = ROOT / "data" / "claim_bindings.csv"
 
 SHEET_ID = "1apK7BnjQYV4SzgDQ38D3_I10LEsSVJYcshWpsQdL1YQ"
 TAB = "claim"                                   # 単数。シート側のタブ名と一致させる
@@ -77,9 +78,10 @@ DEFINITION = ["claim_id", "section", "kind", "claim", "source_id", "source_title
               "location", "source_text", "source_url", "derived_from"]
 VERIFICATION = ["checked", "checked_by", "checked_on", "memo"]
 # claim タブの列の並び。確認の流れ（主張を見る→資料名→確認箇所→リンクを開く→チェック）の順で、
-# 確認に使わない列は右に寄せる
-CLAIM_TAB = (["claim_id", "claim", "source_title", "location", "source_url"] + VERIFICATION
+# 確認に使わない列は右に寄せる。on_site は、その主張がいまサイトに出ているか（掲載中／未掲載）
+CLAIM_TAB = (["claim_id", "on_site", "claim", "source_title", "location", "source_url"] + VERIFICATION
              + ["kind", "derived_from", "section", "source_id", "source_text"])
+ON_SITE, OFF_SITE = "掲載中", "未掲載"
 # statement タブ: 記述1件につき1行。記述の文面の横に、含まれる主張の文面を並べる
 STATEMENT_DEF = ["statement_id", "section", "heading", "text", "claim_ids", "claims", "check_ids"]
 # claims_checked / claims_unchecked は数式の列。claim タブのチェックを読みに行くので、
@@ -188,11 +190,32 @@ def merge(sheet: dict[str, dict], defs: list[dict], key: str, fields: list[str],
     return out, reset
 
 
+def on_site_ids(defs: list[dict]) -> set[str]:
+    """いまサイトに出ている主張の ID。
+
+    サイトの記述（文末のマーク）の根拠になっている主張と、その計算の材料、
+    それに図や表の値に結び付けてある主張（data/claim_bindings.csv）を数える。
+    どちらにも無い主張は、表示をやめた節のものか、記録として残してあるもの。
+    """
+    ids: set[str] = set()
+    derived = {d["claim_id"]: (d.get("derived_from") or "").split() for d in defs}
+    if STATEMENTS.exists():
+        with open(STATEMENTS, encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                ids.update(expand_ids(r["claim_ids"].split(), derived))
+    if BINDINGS.exists():
+        with open(BINDINGS, encoding="utf-8") as f:
+            ids.update(r["claim_id"] for r in csv.DictReader(f))
+    return ids
+
+
 def claim_rows(defs: list[dict]) -> list[dict]:
-    """claim タブ用に、出典の無い行の資料名を埋める。"""
+    """claim タブ用に、出典の無い行の資料名と、サイトに出ているかどうかを埋める。"""
     rows = []
+    shown = on_site_ids(defs)
     for d in defs:
         d = dict(d)
+        d["on_site"] = ON_SITE if d["claim_id"] in shown else OFF_SITE
         if d.get("kind") == "計算":
             d["source_title"] = "本サイトの計算"
         elif d.get("kind") == "方法":
@@ -348,7 +371,7 @@ def cmd_build() -> None:
         wb = Workbook()
         wb.remove(wb.active)
         widths = {"claim": 46, "text": 46, "claims": 46, "source_title": 28, "location": 28,
-                  "source_url": 24, "memo": 24, "source_text": 40,
+                  "source_url": 24, "memo": 24, "source_text": 40, "on_site": 9,
                   "claims_checked": 18, "claims_unchecked": 18}
         for title, cols, data in (("claim", CLAIM_TAB, rows), ("statement", STATEMENT_TAB_COLS, st_rows)):
             ws = wb.create_sheet(title)
