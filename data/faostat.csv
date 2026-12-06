@@ -1,0 +1,25 @@
+series,domain,area_code,area,item_code,item,element_code,element,year,unit,value,flag
+sea6_laying_hens,QCL,101,Indonesia,1062,"Hen eggs in shell, fresh",5313,Laying,2021,1000 An,386126,A
+sea6_laying_hens,QCL,131,Malaysia,1062,"Hen eggs in shell, fresh",5313,Laying,2021,1000 An,100648,I
+sea6_laying_hens,QCL,171,Philippines,1062,"Hen eggs in shell, fresh",5313,Laying,2021,1000 An,119056,E
+sea6_laying_hens,QCL,200,Singapore,1062,"Hen eggs in shell, fresh",5313,Laying,2021,1000 An,3526,E
+sea6_laying_hens,QCL,216,Thailand,1062,"Hen eggs in shell, fresh",5313,Laying,2021,1000 An,93321,I
+sea6_laying_hens,QCL,237,Viet Nam,1062,"Hen eggs in shell, fresh",5313,Laying,2021,1000 An,76586,E
+sea6_laying_hens,QCL,101,Indonesia,1062,"Hen eggs in shell, fresh",5313,Laying,2022,1000 An,378591,A
+sea6_laying_hens,QCL,131,Malaysia,1062,"Hen eggs in shell, fresh",5313,Laying,2022,1000 An,104385,I
+sea6_laying_hens,QCL,171,Philippines,1062,"Hen eggs in shell, fresh",5313,Laying,2022,1000 An,128392,E
+sea6_laying_hens,QCL,200,Singapore,1062,"Hen eggs in shell, fresh",5313,Laying,2022,1000 An,3272,E
+sea6_laying_hens,QCL,216,Thailand,1062,"Hen eggs in shell, fresh",5313,Laying,2022,1000 An,94673,I
+sea6_laying_hens,QCL,237,Viet Nam,1062,"Hen eggs in shell, fresh",5313,Laying,2022,1000 An,107326,E
+sea6_laying_hens,QCL,101,Indonesia,1062,"Hen eggs in shell, fresh",5313,Laying,2023,1000 An,410169,A
+sea6_laying_hens,QCL,131,Malaysia,1062,"Hen eggs in shell, fresh",5313,Laying,2023,1000 An,108765,I
+sea6_laying_hens,QCL,171,Philippines,1062,"Hen eggs in shell, fresh",5313,Laying,2023,1000 An,133058,E
+sea6_laying_hens,QCL,200,Singapore,1062,"Hen eggs in shell, fresh",5313,Laying,2023,1000 An,3722,E
+sea6_laying_hens,QCL,216,Thailand,1062,"Hen eggs in shell, fresh",5313,Laying,2023,1000 An,96145,I
+sea6_laying_hens,QCL,237,Viet Nam,1062,"Hen eggs in shell, fresh",5313,Laying,2023,1000 An,115311,E
+sea6_laying_hens,QCL,101,Indonesia,1062,"Hen eggs in shell, fresh",5313,Laying,2024,1000 An,414758,A
+sea6_laying_hens,QCL,131,Malaysia,1062,"Hen eggs in shell, fresh",5313,Laying,2024,1000 An,111373,I
+sea6_laying_hens,QCL,171,Philippines,1062,"Hen eggs in shell, fresh",5313,Laying,2024,1000 An,141721,E
+sea6_laying_hens,QCL,200,Singapore,1062,"Hen eggs in shell, fresh",5313,Laying,2024,1000 An,4198,E
+sea6_laying_hens,QCL,216,Thailand,1062,"Hen eggs in shell, fresh",5313,Laying,2024,1000 An,97665,I
+sea6_laying_hens,QCL,237,Viet Nam,1062,"Hen eggs in shell, fresh",5313,Laying,2024,1000 An,123073,E
