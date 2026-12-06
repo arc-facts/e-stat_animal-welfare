@@ -380,13 +380,19 @@ ARC 2025年）を主として描きます。「他の推計ではこのあたり
 「Share of egg-laying hens in cage-free systems」（CC BY）。各国の最新年の値のみを
 収録しています。
 
+`source` が `owid` の行の `year` と `share_pct` は、`scripts/fetch_owid.py` が OWID の
+Charts API（キー不要）から毎月取り直します。OWID 側の更新は年1回ほどです
+（更新日と次回の予定は `owid_cagefree_meta.json`）。OWID の全系列（1996年以降の
+国・年・割合）は `owid_cagefree.csv` に取得したままの値で置いてあります。
+値が変わると、その値に結び付けた主張（`claim_bindings.csv`）は未確認に戻ります。
+
 | 列 | 内容 |
 |---|---|
 | `country` | 国名（日本語） |
 | `code` | ISO3コード |
 | `year` | その国の最新年（**国によって異なります**） |
 | `share_pct` | ケージフリー割合（%、羽数ベース） |
-| `source` | `owid` / `arc` |
+| `source` | `owid` / `arc`（日本）/ `qia`（韓国）/ `defra`（イギリス）。`owid` 以外の行は手で直す |
 | `show` | 既定のグラフに出すかどうか（`1` で表示）。表ビューには全件を出す |
 
 日本だけは、サイト内の他の項目と数字を揃えるため **ARC の2025年調査（1.5%）を
