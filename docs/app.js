@@ -997,6 +997,82 @@
     host.innerHTML = svg;
   }
 
+  /* ---------- 動作に使う面積と、バタリーケージの1羽分 ----------
+     Our World in Data（Hannah Ritchie、CC BY）の図にならい、中心をそろえた正方形を
+     同じ縮尺（cm→px）で重ねる。塗りつぶしがバタリーケージで1羽に割り当たる面積（日本の平均）、
+     枠がそれぞれの動作に使った床面積の平均（Mench & Blatchford 2014）。
+     ケージより広い動作は、枠の左上の外に名前を書く。ケージに収まる動作は、白い破線で中に描く。 */
+  function renderSpaceNeeds(d, C) {
+    var host = document.getElementById("chart-space-needs");
+    if (!host) return;
+    var items = (d.space_needs || []).filter(function (it) { return it.cm2; });
+    var cage = (d.space_per_hen || []).filter(function (it) { return it.key === "battery"; })[0];
+    if (!items.length || !cage || !cage.cm2) { host.innerHTML = ""; return; }
+    var W = Math.max(280, Math.round(host.clientWidth) || 720);
+    var maxCm2 = 0;
+    items.forEach(function (it) { maxCm2 = Math.max(maxCm2, it.cm2); });
+    var S = Math.min(W - 2, 460);                 // いちばん外の枠の一辺（px）
+    var scale = S / Math.sqrt(maxCm2);        // px / cm
+    var small = S < 380;
+    var fs = small ? 11 : 12.5;
+    var TOP = fs + 8;                         // いちばん外の枠の上に置く名前の分
+    var H = TOP + S + 2;
+    var cx = W / 2, cy = TOP + S / 2;
+    function num(x) { return trim(x.toFixed(1)).replace(/\B(?=(\d{3})+(?!\d))/, ","); }
+    function side(cm2) { return Math.sqrt(cm2) * scale; }
+    function square(cm2, attrs) {
+      var s = side(cm2);
+      return '<rect x="' + (cx - s / 2).toFixed(1) + '" y="' + (cy - s / 2).toFixed(1) +
+        '" width="' + s.toFixed(1) + '" height="' + s.toFixed(1) + '" rx="2" ' + attrs + "></rect>";
+    }
+    function label(x, y, name, cm2, fill, anchor) {
+      return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + fs +
+        '" fill="' + fill + '"' + (anchor ? ' text-anchor="' + anchor + '"' : "") +
+        ' style="font-variant-numeric: tabular-nums"><tspan font-weight="700">' + esc(name) +
+        "</tspan>　" + num(cm2) + "cm²</text>";
+    }
+    var outer = items.filter(function (it) { return it.cm2 > cage.cm2; })
+      .sort(function (a, b) { return b.cm2 - a.cm2; });
+    var inner = items.filter(function (it) { return it.cm2 <= cage.cm2; })
+      .sort(function (a, b) { return b.cm2 - a.cm2; });
+
+    var svg = '<svg viewBox="0 0 ' + W.toFixed(1) + " " + H.toFixed(1) +
+      '" role="img" aria-label="鶏が動作に使う床面積と、バタリーケージで1羽に割り当たる面積を、実面積比で重ねた図">';
+    // 外側から順に重ねる（広い動作ほど淡く）
+    outer.forEach(function (it, i) {
+      var op = 0.06 + 0.05 * i;
+      svg += square(it.cm2, 'fill="' + C.layers + '" fill-opacity="' + op.toFixed(2) + '" stroke="' +
+        C.layers + '" stroke-width="1.25"');
+    });
+    svg += square(cage.cm2, 'fill="' + C.layers + '" opacity="0.88"');
+    inner.forEach(function (it) {
+      svg += square(it.cm2, 'fill="none" stroke="#fff" stroke-opacity="0.85" stroke-width="1.25" stroke-dasharray="4 3"');
+    });
+    // 名前: 枠の左上のすぐ外（＝1つ外の枠との間）に置く
+    outer.forEach(function (it) {
+      var s = side(it.cm2);
+      svg += label(cx - s / 2 + 1, cy - s / 2 - 5, it.name, it.cm2, C.ink);
+    });
+    // ケージの中: 上に収まる動作、中央にケージそのもの
+    inner.forEach(function (it) {
+      var s = side(it.cm2);
+      svg += label(cx - s / 2 + 7, cy - s / 2 + fs + 6, it.name, it.cm2, "#fff");
+    });
+    var cfs = small ? 10.5 : fs;              // 狭い画面では、中の破線に字が掛からない大きさにする
+    svg += '<text x="' + cx.toFixed(1) + '" y="' + (cy + 2).toFixed(1) +
+      '" text-anchor="middle" font-size="' + (small ? cfs : fs + 0.5) + '" font-weight="700" fill="#fff">' +
+      (small ? "バタリーケージ1羽分" : "バタリーケージの1羽分") + "</text>";
+    svg += '<text x="' + cx.toFixed(1) + '" y="' + (cy + cfs + 9).toFixed(1) +
+      '" text-anchor="middle" font-size="' + cfs + '" fill="#fff" style="font-variant-numeric: tabular-nums">' +
+      num(cage.cm2) + "cm²" + (small ? "" : "（日本の平均）") + "</text>";
+    if (small) {
+      svg += '<text x="' + cx.toFixed(1) + '" y="' + (cy + cfs * 2 + 12).toFixed(1) +
+        '" text-anchor="middle" font-size="' + cfs + '" fill="#fff">日本の平均</text>';
+    }
+    svg += "</svg>";
+    host.innerHTML = svg;
+  }
+
   /* ---------- ケージフリーへの移行で減る痛みの時間 ----------
      出典: Welfare Footprint Institute。エンリッチドケージとの比較では
      Disabling の推定値が示されていないため、その棒は描かない。 */
@@ -1528,6 +1604,7 @@
 
     /* ケージとケージフリーで鶏の一生はどう変わるか（Our World in Data の内容） */
     renderSpace(d, C);
+    renderSpaceNeeds(d, C);
     renderPain(d, C);
     renderBroilerDensity(d, C);
 
