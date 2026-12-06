@@ -22,11 +22,12 @@ e-Stat API へのアクセスには [pyestat](https://github.com/khaym/pyestat)
 data/                  元データ CSV（政府統計は e-Stat API から取得。data/README.md 参照）
 config/tables.toml     取得する e-Stat 統計表と系列の定義
 scripts/fetch_estat.py     e-Stat API から data/*.csv を更新
+scripts/fetch_owid.py      Our World in Data の API から各国のケージフリー割合を更新（キー不要）
 scripts/build_site_data.py data/*.csv → docs/data/data.json
 docs/                  静的サイト（GitHub Pages で公開する本体）
 .github/workflows/
   pages.yml            main への push で GitHub Pages にデプロイ
-  update-data.yml      毎月 e-Stat からデータを再取得してコミット
+  update-data.yml      毎月 e-Stat・FAOSTAT・Our World in Data からデータを再取得してコミット
 ```
 
 ## 公開までの手順
