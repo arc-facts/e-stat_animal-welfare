@@ -3,15 +3,18 @@
 このディレクトリの CSV がサイトの元データです。`scripts/build_site_data.py` が
 これらを結合・加工して `docs/data/data.json` を生成します。
 
-## 更新の経路は2つ
+## 更新の経路は3つ
 
 | 経路 | 対象 | 更新のしかた |
 |---|---|---|
 | **e-Stat API（自動）** | `livestock` / `slaughter` / `population` / `fte` | `update-data.yml` が毎月10日に取得。手を入れない |
-| **Googleスプレッドシート（手動）** | それ以外すべて | シートを編集すると `update-sheets.yml` が6時間ごとに取り込む |
+| **Our World in Data・FAOSTAT の API（自動）** | `cagefree_world`（`source` が `owid` の行の年と値）/ `owid_cagefree` / `faostat` | 同じく `update-data.yml` が取得 |
+| **Googleスプレッドシート（手動）** | `config/sheets.toml` の `[tabs]` に並べたもの | シートを編集すると `update-sheets.yml` が6時間ごとに取り込む |
 
-自動取得の系列をシートに載せていないのは、月次の上書きと手編集がぶつかるためです。
-どうしても手で直す場合は、このディレクトリの CSV を直接編集してください。
+自動取得の系列をシートから取り込まないのは、月次の上書きと手編集がぶつかるためです。
+`cagefree_world` も2026年12月に取り込みの対象から外しました（シートに同名のタブが
+残っていても無視されます）。どうしても手で直す場合は、このディレクトリの CSV を
+直接編集してください。
 
 ### スプレッドシート運用の始め方
 
