@@ -15,8 +15,9 @@
 claim・statement タブごと消え、ボランティアの記入内容が失われる。既存シートを更新する
 場合は「新しいシートを挿入する」を選び、差し替えたいタブだけ手で入れ替えること。
 
-e-Stat API から自動取得している系列（livestock / slaughter / population / fte）は
-シートに載せない。自動更新と手編集がぶつかるため。
+e-Stat API から自動取得している系列（livestock / slaughter / population / fte）と、
+Our World in Data から自動取得している cagefree_world は、シートに載せない。
+自動更新と手編集がぶつかるため。
 """
 
 from __future__ import annotations
@@ -35,7 +36,6 @@ OUT = ROOT / "build" / "animal-welfare-data.xlsx"
 TABS = [
     ("cagefree", "日本のケージフリー割合の推計（出典ごと）"),
     ("cagefree_types", "ケージフリーの飼養形態別内訳"),
-    ("cagefree_world", "各国のケージフリー割合"),
     ("cagefree_asia", "アジア各国のケージフリー率（GCAW）"),
     ("space_per_hen", "1羽当たり飼養面積（実面積比の図）"),
     ("pain_hours", "ケージフリー移行で減る痛みの時間"),

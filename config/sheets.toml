@@ -12,10 +12,13 @@ spreadsheet_id = "1apK7BnjQYV4SzgDQ38D3_I10LEsSVJYcshWpsQdL1YQ"
 
 # タブ名 = 書き出し先のCSV名。タブ名はシート側のタブ名と完全一致させる。
 # ここに無いタブは無視される（メモ用のタブを自由に足してよい）。
+#
+# cagefree_world（各国のケージフリー割合）は取り込まない。値を Our World in Data から
+# scripts/fetch_owid.py が毎月取り直しており、シートの値で上書きすると食い違うため。
+# 国名・出典の説明や、OWID に無い韓国の行を直すときは data/cagefree_world.csv を直接編集する。
 [tabs]
 cagefree = "cagefree.csv"
 cagefree_types = "cagefree_types.csv"
-cagefree_world = "cagefree_world.csv"
 cagefree_asia = "cagefree_asia.csv"
 space_per_hen = "space_per_hen.csv"
 pain_hours = "pain_hours.csv"
@@ -35,7 +38,6 @@ broiler_growth = "broiler_growth.csv"
 [columns]
 cagefree = ["source", "year", "scope", "cagefree_birds", "total_birds", "share_pct", "note", "source_text", "source_url", "claim_id"]
 cagefree_types = ["source", "year", "type", "birds", "farms", "source_text", "source_url", "claim_id"]
-cagefree_world = ["country", "code", "year", "share_pct", "source", "basis", "show", "source_text", "source_url", "claim_id"]
 cagefree_asia = ["country", "code", "share_pct", "source_text", "source_url", "claim_id", "note"]
 space_per_hen = ["key", "name", "cm2", "width_cm", "height_cm", "outline", "note", "source_text", "source_url", "claim_id"]
 pain_hours = ["key", "name", "name_en", "vs_conventional", "vs_enriched", "source_text", "source_url", "claim_id"]
