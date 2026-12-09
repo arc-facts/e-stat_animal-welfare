@@ -653,23 +653,27 @@
     host.innerHTML = svg + lg + tbl;
 
     if (noteEl) {
-      var note = "", dc = got.dogcat, b = got.broiler;
+      var note = "", how = "", dc = got.dogcat, b = got.broiler;
       if (dc && b) {
         var ratio = (b[1] * 1000) / dc[1];
         var ratioTxt = ratio >= 10000 ? "約" + fmtPlain(Math.round(ratio / 10000)) + "万倍"
           : "約" + fmtPlain(Math.round(ratio)) + "倍";
         note = "社会的な関心が集まる犬猫の殺処分（" + fmtCount(dc[1] / 1000, "頭") + "・" + dc[0] +
           "年度）に対し、ブロイラー1種だけでその" + ratioTxt +
-          "が1年間に殺されています。" + fc("c102 c106", "d-species-dogcat") +
-          "面積比では図に描ける幅がないため、引き出し線で位置だけを示しました。";
+          "が1年間に殺されています。" + fc("c102 c106", "d-species-dogcat");
+        how = "犬猫は、面積比では図に描ける幅がないため、引き出し線で位置だけを示しました。";
       } else if (!got.pig) {
         note = "豚のと畜頭数は確報値を取得中のため、集計に含めていません。";
       }
       if (got.estimated) {
-        note += (note ? " " : "") + "雄ひよこの殺処分数は公式統計が存在しないため、" +
+        how += (how ? " " : "") + "雄ひよこの殺処分数は公式統計が存在しないため、" +
           "雌雛（廃鶏として入れ替わる年間羽数）と概ね同数孵化するという前提での概算値です。" + fc("c104b c104c", "d-species-male");
       }
       noteEl.innerHTML = note;
+      // 図の数え方の断り書きは、本文の主張を埋もれさせないよう折りたたみに入れる
+      var howEl = document.getElementById("species-how");
+      var howBody = document.getElementById("species-how-body");
+      if (howEl && howBody) { howBody.innerHTML = how; howEl.hidden = !how; }
     }
   }
 

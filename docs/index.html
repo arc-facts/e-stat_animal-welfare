@@ -68,6 +68,10 @@
       <p class="sub" id="species-sub">出典: 畜産物流通調査・環境省</p>
       <div class="waffle" id="chart-species"></div>
       <p class="species-note" id="species-note"></p>
+      <details class="info" id="species-how" hidden>
+        <summary>この図の数え方</summary>
+        <p id="species-how-body"></p>
+      </details>
     </div>
 
     <div class="prose">
@@ -107,11 +111,17 @@
     <p class="desc">
       飼育する農家（経営体）の数は減り続ける一方、動物の数はほぼ減っていません。
       つまり1戸当たりの飼養数が急増し、少人数で大量の動物を管理する
-      集約的（工場式）畜産への移行が進んでいます。単位が異なるため鶏（羽）と
-      豚（頭）でグラフを分けています。
-      なお畜産統計に従業員数の系列がないため、ここでは「1戸（経営体）当たり」で示しています。
+      集約的（工場式）畜産への移行が進んでいます。
     </p>
     <div class="tiles" id="perfarm-tiles"></div>
+    <details class="info">
+      <summary>「1戸当たり」で示している理由</summary>
+      <p>
+        畜産統計に従業員数の系列がないため、ここでは飼養数を飼養戸数（経営体の数）で割った「1戸当たり」で示しています。
+        働く人の数で割った数字は、次の「労働力当たりの飼養数」にあります。
+        単位が異なるため、鶏（羽）と豚（頭）でグラフを分けています。
+      </p>
+    </details>
     <div class="sheet">
       <h3>鶏 1戸当たり飼養羽数</h3>
       <p class="sub">羽/戸 ＝ 飼養羽数 ÷ 飼養戸数 / 出典: 畜産統計調査</p>
@@ -153,14 +163,17 @@
         環境省はその趣旨を「1人当たりの飼養保管頭数が多くなると、個体の飼養保管や
         施設の維持管理が行き届かない傾向があるため、清掃、給餌、健康チェック、運動、
         触れ合い活動等の適切な飼養保管を行う時間を確保する必要がある」と説明しています。<sup class="fc" data-claim="c133" data-st="d007"></sup>
-        上の畜産動物の数字は、この考え方をあてはめれば桁が違うことになります。
+        上の鶏や豚の数字は、この上限とは桁が違います。
       </p>
-      <p class="fact-src">
-        出典: 「第一種動物取扱業者及び第二種動物取扱業者が取り扱う動物の管理の方法等の基準を定める省令」
-        （令和3年環境省令第7号、<a href="https://laws.e-gov.go.jp/law/503M60001000007">e-Gov 法令検索</a>、最終アクセス 2026年6月1日）。
-        趣旨の引用は環境省「<a href="https://www.env.go.jp/nature/dobutsu/aigo/2_data/pamph/r0305a.html">動物取扱業における犬猫の飼養管理基準の解釈と運用指針〜守るべき基準のポイント〜</a>」
-        「2. 動物の飼養又は保管に従事する従業者の員数に関する事項」より。
-      </p>
+      <details class="info">
+        <summary>出典</summary>
+        <p>
+          「第一種動物取扱業者及び第二種動物取扱業者が取り扱う動物の管理の方法等の基準を定める省令」
+          （令和3年環境省令第7号、<a href="https://laws.e-gov.go.jp/law/503M60001000007">e-Gov 法令検索</a>、最終アクセス 2026年6月1日）。
+          趣旨の引用は環境省「<a href="https://www.env.go.jp/nature/dobutsu/aigo/2_data/pamph/r0305a.html">動物取扱業における犬猫の飼養管理基準の解釈と運用指針〜守るべき基準のポイント〜</a>」
+          「2. 動物の飼養又は保管に従事する従業者の員数に関する事項」より。
+        </p>
+      </details>
     </div>
   </section>
 
@@ -314,10 +327,9 @@
         </p>
       </details>
 
-
-      <div class="srcbox">
-        <h4>この図の出典</h4>
-        <p class="srcbox-lead">
+      <details class="info">
+        <summary>この図の出典</summary>
+        <p>
           図の値は、韓国を除いて Our World in Data がまとめたものです。Our World in Data が元にしている資料は次のとおりで、
           表ビューでは国ごとにどれに当たるかを示しています。
         </p>
@@ -338,7 +350,7 @@
             <a href="https://zootecnicainternational.com/poultry-facts/housing-systems-laying-hen-husbandry-second-part/"><em>Housing systems in laying hen husbandry – second part</em></a>,
             Zootecnica International</li>
         </ul>
-      </div>
+      </details>
     </div>
 
     <!-- ============================================================
@@ -441,12 +453,15 @@
         実際に測った値は最も狭いところで<strong>277cm²</strong>でした。<sup class="fc" data-claim="c224" data-st="d035"></sup>
         A4用紙の半分にも満たない広さで、平均の6割ほどしかありません。
       </p>
-      <p class="species-note species-note--plain">
-        ケージフリーはこの図に載せていません。ケージフリーでは鶏舎全体を歩き回れるため、
-        1羽当たりの平均面積を四角で描くと、<strong>その広さの区画に1羽ずついるかのように読めてしまう</strong>からです。
-        意味があるのは面積そのものではなく、羽を広げられるか、砂を浴びられるか、
-        止まり木に登れるかという点です。
-      </p>
+      <details class="info">
+        <summary>ケージフリーをこの図に載せていない理由</summary>
+        <p>
+          ケージフリーでは鶏舎全体を歩き回れるため、
+          1羽当たりの平均面積を四角で描くと、<strong>その広さの区画に1羽ずついるかのように読めてしまう</strong>からです。
+          意味があるのは面積そのものではなく、羽を広げられるか、砂を浴びられるか、
+          止まり木に登れるかという点です。
+        </p>
+      </details>
     </div>
 
     <div class="sheet">
@@ -464,11 +479,14 @@
         群れの鶏は同じ行動を同時にとりやすく、餌や水、止まり木、巣へ移動するための広さも要るため、
         研究者は、何羽もを一緒に飼うときに要る広さはこれだけでは決められないと述べています。<sup class="fc" data-claim="c259" data-st="d094"></sup>
       </p>
-      <p class="species-note species-note--plain">
-        図の組み立ては、Our World in Data の記事（Hannah Ritchie、2023年）にある図
-        「Area required for hens to perform natural behaviors compared to the size of a battery cage」（CC BY）にならいました。
-        ケージの広さは日本の平均に、動作に使う広さはより新しい測定の値に置き換えています。
-      </p>
+      <details class="info">
+        <summary>この図の作り方</summary>
+        <p>
+          図の組み立ては、Our World in Data の記事（Hannah Ritchie、2023年）にある図
+          「Area required for hens to perform natural behaviors compared to the size of a battery cage」（CC BY）にならいました。
+          ケージの広さは日本の平均に、動作に使う広さはより新しい測定の値に置き換えています。
+        </p>
+      </details>
     </div>
 
     <div class="sheet">
@@ -565,39 +583,47 @@
     </div>
 
     <div class="sheet sheet--cite">
-      <h3>この項目の出典</h3>
-      <ul class="cite-list">
-        <li>
-          Ritchie, H. (2023).
-          <a href="https://ourworldindata.org/do-better-cages-or-cage-free-environments-really-improve-the-lives-of-hens"><em>Do better cages or cage-free environments really improve the lives of hens?</em></a>
-          Our World in Data.
-          <span class="cite-lic">Creative Commons BY ライセンスのもとで、日本語に翻案して掲載しています。</span>
-        </li>
-        <li>
-          Welfare Footprint Institute.
-          <a href="https://welfarefootprint.org/laying-hens/"><em>Transition to cage-free systems</em></a>.
-          痛みの時間の推定はこの分析によります。
-        </li>
-        <li>
-          ケージフリーの死亡率が農場の習熟とともに下がることは
-          Schuck-Paim, Negro-Calduch &amp; Alonso (2021)
-          <a href="https://doi.org/10.1038/s41598-021-81868-3"><em>Laying hen mortality in different indoor housing systems</em></a>,
-          Scientific Reports 11:3052（16か国の商業農場データのメタ分析）。
-          ケージでの行動制限の科学的評価は EFSA (2023)
-          <a href="https://doi.org/10.2903/j.efsa.2023.7789"><em>Welfare of laying hens on farm</em></a>。
-          動作に使う広さは Mench &amp; Blatchford (2014)
-          <a href="https://doi.org/10.3382/ps.2013-03549"><em>Determination of space use by laying hens using kinematic analysis</em></a>,
-          Poultry Science 93(4):794–798（白色レグホーン系 Hy-Line W-36、9羽の平均）。
-          原種のセキショクヤケイの卵の数は、野生の巣が Rao ほか (2023)
-          <a href="https://doi.org/10.3389/fevo.2023.1127139"><em>Nesting success and potential nest predators of the red Junglefowl</em></a>,
-          Frontiers in Ecology and Evolution 11:1127139（中国・海南島）、
-          飼育下の年間の数が佐伯・井上 (1979)
-          <a href="https://doi.org/10.2141/jpsa.16.121"><em>Body Growth, Egg Production, Broodiness, Age at First Egg and Egg Size in Red Jungle Fowls</em></a>,
-          日本家禽学会誌 16(3):121–126。
-          1羽あたり面積: バタリーケージ 448.9cm² は大木茂「2025年 麻布大学『ケージフリー採卵養鶏調査』報告書」（2025年8月）のケージ専業43経営の平均。
-          エンリッチドケージ 750cm² はEU指令（1999/74/EC）の下限。
-        </li>
-      </ul>
+      <details class="info info--bare">
+        <summary>この項目の出典</summary>
+        <ul class="cite-list">
+          <li>
+            Ritchie, H. (2023).
+            <a href="https://ourworldindata.org/do-better-cages-or-cage-free-environments-really-improve-the-lives-of-hens"><em>Do better cages or cage-free environments really improve the lives of hens?</em></a>
+            Our World in Data.
+            <span class="cite-lic">Creative Commons BY ライセンスのもとで、日本語に翻案して掲載しています。</span>
+          </li>
+          <li>
+            痛みの時間の推定 — Welfare Footprint Institute.
+            <a href="https://welfarefootprint.org/laying-hens/"><em>Transition to cage-free systems</em></a>
+          </li>
+          <li>
+            ケージフリーの死亡率が農場の習熟とともに下がること — Schuck-Paim, Negro-Calduch &amp; Alonso (2021)
+            <a href="https://doi.org/10.1038/s41598-021-81868-3"><em>Laying hen mortality in different indoor housing systems</em></a>,
+            Scientific Reports 11:3052（16か国の商業農場データのメタ分析）
+          </li>
+          <li>
+            ケージでの行動制限の科学的評価 — EFSA (2023)
+            <a href="https://doi.org/10.2903/j.efsa.2023.7789"><em>Welfare of laying hens on farm</em></a>
+          </li>
+          <li>
+            動作に使う広さ — Mench &amp; Blatchford (2014)
+            <a href="https://doi.org/10.3382/ps.2013-03549"><em>Determination of space use by laying hens using kinematic analysis</em></a>,
+            Poultry Science 93(4):794–798（白色レグホーン系 Hy-Line W-36、9羽の平均）
+          </li>
+          <li>
+            原種のセキショクヤケイの卵の数 — 野生の巣は Rao ほか (2023)
+            <a href="https://doi.org/10.3389/fevo.2023.1127139"><em>Nesting success and potential nest predators of the red Junglefowl</em></a>,
+            Frontiers in Ecology and Evolution 11:1127139（中国・海南島）。
+            飼育下の年間の数は佐伯・井上 (1979)
+            <a href="https://doi.org/10.2141/jpsa.16.121"><em>Body Growth, Egg Production, Broodiness, Age at First Egg and Egg Size in Red Jungle Fowls</em></a>,
+            日本家禽学会誌 16(3):121–126
+          </li>
+          <li>
+            1羽あたり面積 — バタリーケージ 448.9cm² は大木茂「2025年 麻布大学『ケージフリー採卵養鶏調査』報告書」（2025年8月）のケージ専業43経営の平均。
+            エンリッチドケージ 750cm² はEU指令（1999/74/EC）の下限
+          </li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -624,26 +650,26 @@
 
     <div class="sheet">
       <h3>50年で4.6倍になった体重</h3>
-      <p class="sub">1957年・1978年・2005年の品種を、同じ飼料・同じ環境で56日齢まで育てた比較 / 円の面積が体重に比例</p>
+      <p class="sub">1957年・1978年・2005年の品種を、同じ飼料・同じ環境で56日齢まで育てた比較 / 円の面積が体重に比例 / 出典: Zuidhof ほか (2014)</p>
       <div class="chart" id="chart-broiler-growth"></div>
       <p class="species-note">
         同じ日数を育てても、2005年の品種は1957年の品種の<strong>4.6倍</strong>の体重になります。<sup class="fc" data-claim="c245" data-st="d048"></sup>
         飼い方ではなく<strong>品種そのもの</strong>が変わった結果であることが、この実験でわかります。
         論文は「1957年から2005年にかけて成長は400%以上増加し、飼料要求率は50%低下した」と述べています。<sup class="fc" data-claim="c246" data-st="d049"></sup>
       </p>
-      <div class="srcbox">
-        <h4>出典</h4>
-        <p class="srcbox-lead">
+      <details class="info">
+        <summary>出典と、図の作り方</summary>
+        <p>
           Zuidhof, M. J., B. L. Schneider, V. L. Carney, D. R. Korver, and F. E. Robinson (2014).
           <a href="https://doi.org/10.3382/ps.2014-04291">Growth, efficiency, and yield of commercial broilers from 1957, 1978, and 2005</a>.
           <em>Poultry Science</em> 93(12): 2970–2982.
         </p>
-        <p class="srcbox-lead">
+        <p>
           体重の数値は同論文 Figure 1 に併記されたものです。原論文の図は各品種を撮影した写真ですが、
           著作権が Poultry Science Association に帰属するためここには転載せず、
           <strong>数値をもとに独自に作図</strong>しました。写真は上記リンクから原論文でご覧いただけます。
         </p>
-      </div>
+      </details>
     </div>
 
     <div class="sheet">
@@ -783,21 +809,24 @@
           卵かけご飯のための卵を選んで紹介している日本たまごかけごはん研究所の一覧では、134種類のうち41種類（30.6%）の名前か説明に、平飼い・放し飼い・放牧のどれかが書かれています。<sup class="fc" data-claim="c271" data-st="d099"></sup>
           ケージフリーが増えたからといって、生卵が食べられなくなる筋道はありません。
         </p>
-        <p class="qa-src">
-          出典: 殻付き卵の表示事項は食品表示基準（平成27年内閣府令第10号）の
-          <a href="https://laws.e-gov.go.jp/law/427M60000002010#Mpat_24">別表第二十四</a>「鶏の殻付き卵」の項。
-          GPセンターの衛生管理は厚生省「<a href="https://www.mhlw.go.jp/www1/houdou/1007/h0722-1.html">卵によるサルモネラ食中毒の発生防止について</a>」（平成10年7月22日）の
-          別紙「卵選別包装施設の衛生管理要領」（同じ年の11月25日の通知 生衛発第1674号が、この要領を策定したとしている）。
-          液卵の基準は食品、添加物等の規格基準（昭和34年厚生省告示第370号）第一 食品 D 食鳥卵
-          （厚生労働省「<a href="https://www.mhlw.go.jp/topics/bukyoku/iyaku/syoku-anzen/jigyousya/shokuhin_kikaku/dl/07.pdf">食品別の規格基準について</a>」）。
-          成分規格が置かれているのは<strong>液卵</strong>で、殺菌液卵はサルモネラ陰性／25g、
-          未殺菌液卵は細菌数10⁶／g以下、あわせて割卵・洗卵・8℃以下での保存などの
-          製造・保存基準が定められています。
-          <strong>いずれも卵とその取り扱いに関する要件で、飼育方式に関する規定は置かれていません。</strong>
-          サルモネラワクチンについては農林水産省「<a href="https://www.maff.go.jp/j/syouan/seisaku/risk_analysis/survei/pdf/egg_seisan.pdf">鶏卵の生産衛生管理ハンドブック — 採卵鶏農場・生産者編</a>」（平成24年6月）(14)。
-          卵かけご飯向けの卵の一覧は日本たまごかけごはん研究所「<a href="https://japan-tkg.jp/egg-list">たまご一覧</a>」（2026年12月9日に数えた）。
-          巣箱を置いている経営の割合（表14）と、巣外卵が技術的課題に挙がっていることは大木茂「<a href="https://lab-navi.azabu-u.ac.jp/va-10/a89f109186c30903e98264ccb8880bf7.pdf#page=14">2025年 麻布大学『ケージフリー採卵養鶏調査』報告書</a>」（2025年8月）。
-        </p>
+        <details class="info">
+          <summary>出典</summary>
+          <p>
+            殻付き卵の表示事項は食品表示基準（平成27年内閣府令第10号）の
+            <a href="https://laws.e-gov.go.jp/law/427M60000002010#Mpat_24">別表第二十四</a>「鶏の殻付き卵」の項。
+            GPセンターの衛生管理は厚生省「<a href="https://www.mhlw.go.jp/www1/houdou/1007/h0722-1.html">卵によるサルモネラ食中毒の発生防止について</a>」（平成10年7月22日）の
+            別紙「卵選別包装施設の衛生管理要領」（同じ年の11月25日の通知 生衛発第1674号が、この要領を策定したとしている）。
+            液卵の基準は食品、添加物等の規格基準（昭和34年厚生省告示第370号）第一 食品 D 食鳥卵
+            （厚生労働省「<a href="https://www.mhlw.go.jp/topics/bukyoku/iyaku/syoku-anzen/jigyousya/shokuhin_kikaku/dl/07.pdf">食品別の規格基準について</a>」）。
+            成分規格が置かれているのは<strong>液卵</strong>で、殺菌液卵はサルモネラ陰性／25g、
+            未殺菌液卵は細菌数10⁶／g以下、あわせて割卵・洗卵・8℃以下での保存などの
+            製造・保存基準が定められています。
+            <strong>いずれも卵とその取り扱いに関する要件で、飼育方式に関する規定は置かれていません。</strong>
+            サルモネラワクチンについては農林水産省「<a href="https://www.maff.go.jp/j/syouan/seisaku/risk_analysis/survei/pdf/egg_seisan.pdf">鶏卵の生産衛生管理ハンドブック — 採卵鶏農場・生産者編</a>」（平成24年6月）(14)。
+            卵かけご飯向けの卵の一覧は日本たまごかけごはん研究所「<a href="https://japan-tkg.jp/egg-list">たまご一覧</a>」（2026年12月9日に数えた）。
+            巣箱を置いている経営の割合（表14）と、巣外卵が技術的課題に挙がっていることは大木茂「<a href="https://lab-navi.azabu-u.ac.jp/va-10/a89f109186c30903e98264ccb8880bf7.pdf#page=14">2025年 麻布大学『ケージフリー採卵養鶏調査』報告書</a>」（2025年8月）。
+          </p>
+        </details>
       </div>
     </details>
 
@@ -826,13 +855,16 @@
           意識のあるまま吊るす方式をやめること、などを求めています。<sup class="fc" data-claim="c405 c406" data-st="d068"></sup>
           欧米では多数の企業が達成期限を定めて表明しています。<sup class="fc" data-claim="c248" data-st="d069"></sup>
         </p>
-        <p class="qa-src">
-          出典: <a href="https://betterchickencommitment.com/">Better Chicken Commitment</a>（Open Wing Alliance）、企業の表明は <a href="https://chickenwatch.org/">Chicken Watch</a>。
-          飼養密度の実態は畜産技術協会「<a href="https://jlta.jp/test/wp-content/uploads/2023/12/factual_investigation_blo_h26.pdf#page=13">ブロイラーの飼養実態アンケート調査報告書</a>」（平成27年3月）の坪当たりの値を、1坪＝約3.306m²として1m²当たりに直したもの。
-          法的な上限がないことは農林水産省「<a href="https://www.maff.go.jp/j/chikusan/sinko/attach/pdf/animal_welfare-131.pdf">ブロイラーの飼養管理に関する技術的な指針</a>」（令和5年）が
-          飼養空間について「適切な水準について一律に言及することは難しい」とし数値を置いていないこと、指針案の「45〜50羽／坪程度が目安」も意見募集を経て削除されたことによります（同指針は通知であり法令ではありません）。
-          急速な成長と腹水症・突然死・骨格異常の関係は Julian, R.J. (1998) <a href="https://doi.org/10.1093/ps/77.12.1773"><em>Rapid growth problems: ascites and skeletal deformities in broilers</em></a>, Poultry Science 77:1773–1780。
-        </p>
+        <details class="info">
+          <summary>出典</summary>
+          <p>
+            <a href="https://betterchickencommitment.com/">Better Chicken Commitment</a>（Open Wing Alliance）、企業の表明は <a href="https://chickenwatch.org/">Chicken Watch</a>。
+            飼養密度の実態は畜産技術協会「<a href="https://jlta.jp/test/wp-content/uploads/2023/12/factual_investigation_blo_h26.pdf#page=13">ブロイラーの飼養実態アンケート調査報告書</a>」（平成27年3月）の坪当たりの値を、1坪＝約3.306m²として1m²当たりに直したもの。
+            法的な上限がないことは農林水産省「<a href="https://www.maff.go.jp/j/chikusan/sinko/attach/pdf/animal_welfare-131.pdf">ブロイラーの飼養管理に関する技術的な指針</a>」（令和5年）が
+            飼養空間について「適切な水準について一律に言及することは難しい」とし数値を置いていないこと、指針案の「45〜50羽／坪程度が目安」も意見募集を経て削除されたことによります（同指針は通知であり法令ではありません）。
+            急速な成長と腹水症・突然死・骨格異常の関係は Julian, R.J. (1998) <a href="https://doi.org/10.1093/ps/77.12.1773"><em>Rapid growth problems: ascites and skeletal deformities in broilers</em></a>, Poultry Science 77:1773–1780。
+          </p>
+        </details>
       </div>
     </details>
 
@@ -872,14 +904,17 @@
           それぞれ別の色で示しています。この2つを合わせた期間が、
           母豚が繁殖に使われる期間の大半を占めます。
         </p>
-        <p class="qa-src">
-          出典: 単飼・群飼それぞれの特徴は畜産技術協会「<a href="https://jlta.jp/test/wp-content/uploads/2023/12/R2_pig_awguideline_the5edition_20230725.pdf">アニマルウェルフェアの考え方に対応した豚の飼養管理指針</a>」第5版（令和2年3月）。
-          ストールの寸法は同指針<a href="https://web.archive.org/web/2021id_/http://jlta.lin.gr.jp/report/animalwelfare/H29/awguideline_the4edition/pig_awguideline_the3edition.pdf">第3版</a>（平成30年3月）が「60cm（幅）×180cm（奥行き）以上」としていたもので、現行版は数値を示していません。
-          巣作り行動とその阻害については EFSA (2022) <a href="https://doi.org/10.2903/j.efsa.2022.7421"><em>Welfare of pigs on farm</em></a>。
-          妊娠期と授乳期にストールを使う理由の説明は農林水産省「<a href="https://www.maff.go.jp/j/chikusan/sinko/attach/pdf/animal_welfare-148.pdf#page=11">アニマルウェルフェアに配慮した家畜の飼養管理等について</a>」（令和8年4月）。
-          ストール使用率は日本養豚協会「平成30年度 養豚農業実態調査報告書」表80。
-          2023年度の繁殖豚舎の形態は農林水産省「<a href="https://www.maff.go.jp/j/chikusan/sinko/attach/pdf/animal_welfare-109.pdf#page=18">「アニマルウェルフェアに関する飼養管理指針」に関する生産現場における取組状況について（令和5年度に実施した試行調査の結果）～豚～</a>」設問5。
-        </p>
+        <details class="info">
+          <summary>出典</summary>
+          <p>
+            単飼・群飼それぞれの特徴は畜産技術協会「<a href="https://jlta.jp/test/wp-content/uploads/2023/12/R2_pig_awguideline_the5edition_20230725.pdf">アニマルウェルフェアの考え方に対応した豚の飼養管理指針</a>」第5版（令和2年3月）。
+            ストールの寸法は同指針<a href="https://web.archive.org/web/2021id_/http://jlta.lin.gr.jp/report/animalwelfare/H29/awguideline_the4edition/pig_awguideline_the3edition.pdf">第3版</a>（平成30年3月）が「60cm（幅）×180cm（奥行き）以上」としていたもので、現行版は数値を示していません。
+            巣作り行動とその阻害については EFSA (2022) <a href="https://doi.org/10.2903/j.efsa.2022.7421"><em>Welfare of pigs on farm</em></a>。
+            妊娠期と授乳期にストールを使う理由の説明は農林水産省「<a href="https://www.maff.go.jp/j/chikusan/sinko/attach/pdf/animal_welfare-148.pdf#page=11">アニマルウェルフェアに配慮した家畜の飼養管理等について</a>」（令和8年4月）。
+            ストール使用率は日本養豚協会「平成30年度 養豚農業実態調査報告書」表80。
+            2023年度の繁殖豚舎の形態は農林水産省「<a href="https://www.maff.go.jp/j/chikusan/sinko/attach/pdf/animal_welfare-109.pdf#page=18">「アニマルウェルフェアに関する飼養管理指針」に関する生産現場における取組状況について（令和5年度に実施した試行調査の結果）～豚～</a>」設問5。
+          </p>
+        </details>
       </div>
     </details>
   </section>
@@ -888,16 +923,20 @@
 <footer class="site" id="sources">
   <div class="foot-inner">
     <h2>出典・注記</h2>
+    <p class="foot-lead">
+      それぞれの記述の出典は、文末のマークを押すと出る吹き出しと、各項目の「出典」に示しています。
+      ここには、ページ全体にかかわる統計と、数字の読み方の注をまとめます。
+    </p>
     <ul>
       <li>飼養数・飼養戸数: 農林水産省「畜産統計調査」（各年2月1日現在）。採卵鶏は種鶏を除く成鶏めす羽数。</li>
       <li>屠殺数: 農林水産省「畜産物流通調査」（と畜統計・食鳥流通統計、暦年）。</li>
       <li>人口: 総務省統計局「人口推計」と国勢調査（各年10月1日現在）。e-Stat の「社会・人口統計体系」の総人口から取得。</li>
-      <li>労働時間: 農林水産省「営農類型別経営統計」。1FTE = 年間2,080時間で換算。</li>
+      <li>労働時間と、経営体当たりの飼養数・販売羽数: 農林水産省「営農類型別経営統計」（2010年は個別経営、2022年は全農業経営体）。1FTE = 年間2,080時間で換算。</li>
       <li>犬猫の殺処分: 環境省「犬・猫の引取り及び負傷動物の収容状況」（年度）。</li>
       <li>ケージフリーの割合（日本）: <strong>政府統計に系列が存在しない</strong>ため、民間・大学の調査による推計です。
         アニマルライツセンター「<a href="https://arcj.org/issues/farm-animals/layer-chicken/cagefreesurvey2025/">ケージフリー羽数調査</a>」（2025年）、
         大木茂「2025年 麻布大学『ケージフリー採卵養鶏調査』報告書」（2025年8月）、World Egg Organization。分母の採卵鶏羽数は畜産統計（2024年）です。</li>
-      <li>ケージフリーの割合（各国）: Our World in Data「<a href="https://ourworldindata.org/grapher/eggs-cage-free">Share of egg-laying hens in cage-free systems</a>」（CC BY）。日本のみ上記のアニマルライツセンター調査の値に置き換えています。</li>
+      <li>ケージフリーの割合（各国）: Our World in Data「<a href="https://ourworldindata.org/grapher/eggs-cage-free">Share of egg-laying hens in cage-free systems</a>」（CC BY）。韓国は Our World in Data のデータに入っていないため、韓国政府（農林畜産検疫本部）の統計を載せています。日本の値は Our World in Data が載せている2018年のもので、上記のアニマルライツセンター調査の値は図の注に示しています。</li>
       <li>鶏の福祉の比較: Ritchie, H. (2023).
         <a href="https://ourworldindata.org/do-better-cages-or-cage-free-environments-really-improve-the-lives-of-hens">Do better cages or cage-free environments really improve the lives of hens?</a>
         Our World in Data（CC BY）。痛みの時間の推定は
@@ -915,14 +954,19 @@
       <li id="meta-note"></li>
     </ul>
     <p class="colophon">
-      政府統計はいずれも <a href="https://www.e-stat.go.jp/">e-Stat</a> で公開されているものです。
+      飼養数・屠殺数・人口・労働時間の統計は <a href="https://www.e-stat.go.jp/">e-Stat</a>（政府統計の総合窓口）から、
+      各国のケージフリーの割合は <a href="https://ourworldindata.org/grapher/eggs-cage-free">Our World in Data</a> から、毎月取り直しています。
+      そのほかの数値は、環境省・農林水産省の公表資料、民間・大学・国際機関の調査、論文、法令から取っており、出典をその場所に示しています。
+    </p>
+    <p class="colophon">
       ソースコードと元データ:
       <a href="https://github.com/arc-facts/e-stat_animal-welfare">github.com/arc-facts/e-stat_animal-welfare</a>
     </p>
     <p class="colophon">
       このサイトは、アニマルライツセンターが AI（Anthropic の Claude）との協働で制作しました。
       グラフの作図とページの実装には Claude を使っています。
-      掲載している数値と記述は、上に挙げた一次資料に人がひとつずつ当たって確認を進めています。
+      掲載している数値と記述は、人が一次資料にひとつずつ当たって確認を進めています。
+      そこから計算した数字は、機械で計算し直して確かめています。
       確認が済んだ記述には文末に緑のチェック、まだの記述には灰色の「i」のマークを付けています。
     </p>
   </div>
