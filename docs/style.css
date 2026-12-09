@@ -402,6 +402,11 @@ main {
   padding: 0 0.06em;
   line-height: 1;
 }
+/* 節の中で、その節のいちばん大事な一文を置くとき（ページ冒頭より一回り小さく） */
+.thesis--sub { font-size: clamp(1.2rem, 0.95rem + 1.2vw, 1.65rem); }
+.thesis--sub .hero-num { font-size: 1.5em; }
+/* 図やカードのあとに続く説明文 */
+.section > .desc--mid { margin-top: 30px; }
 .thesis-note {
   margin: 14px 0 0;
   max-width: 38em;
