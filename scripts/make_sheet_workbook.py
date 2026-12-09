@@ -15,9 +15,9 @@
 claim・statement タブごと消え、ボランティアの記入内容が失われる。既存シートを更新する
 場合は「新しいシートを挿入する」を選び、差し替えたいタブだけ手で入れ替えること。
 
-e-Stat API から自動取得している系列（livestock / slaughter / population / fte）と、
-Our World in Data から自動取得している cagefree_world は、シートに載せない。
-自動更新と手編集がぶつかるため。
+e-Stat API から自動取得している系列（livestock / slaughter / population / fte）は、
+シートに載せない。自動更新と手編集がぶつかるため。主張に結び付けてある cagefree_world
+（鶏鳴新聞が載せた WEO の統計）も載せず、data/cagefree_world.csv を直接編集する。
 """
 
 from __future__ import annotations

@@ -9,6 +9,7 @@
   B(主張ID, 列名)   data/claim_bindings.csv でその主張に結び付けてある値。
                     実データと食い違えば build_site_data.py の check_bindings が先に止める。
   T(主張ID, "文字")  材料の主張の文面に、その文字がそのまま書かれていること。値は文字から読む。
+                    「日本97.8%」のように前後に字を付けてもよい（値は文字の中の最後の数）。
 
 計算は分数（Fraction）で行い、四捨五入は fmt() でまとめて行う。浮動小数点の誤差で
 末尾の桁がずれないようにするため。
@@ -19,6 +20,7 @@
 from __future__ import annotations
 
 import csv
+import re
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -42,6 +44,17 @@ def fmt(x: Fraction, digits: int = 0, comma: bool = False) -> str:
     q = Decimal(1).scaleb(-digits)
     d = (Decimal(x.numerator) / Decimal(x.denominator)).quantize(q, rounding=ROUND_HALF_UP)
     return f"{d:,}" if comma else f"{d}"
+
+
+def _number(literal: str) -> Fraction:
+    """文字の中の最後の数を読む。「2,313」なら 2313、「日本97.8%」なら 97.8。"""
+    return Fraction(re.findall(r"\d[\d,]*(?:\.\d+)?", literal)[-1].replace(",", ""))
+
+
+def _cage_free(cage: Fraction) -> str:
+    """100%からケージの割合を引いた値。小数は表にある桁のまま（末尾の0は付けない）。"""
+    d = Decimal(100) - Decimal(cage.numerator) / Decimal(cage.denominator)
+    return f"{d.normalize():f}"
 
 
 def _per_fte(cid: str, old: str, new: str, ratio: str) -> dict:
@@ -192,6 +205,37 @@ CALCS: dict[str, dict] = {
         ],
     },
     # 坪当たりの値を 1m² 当たりに直す
+    # 各国のケージフリーの割合（100%−ケージの割合）。材料は鶏鳴新聞が載せた WEO の表の値
+    "c280": {
+        "inputs": {"jp": T("c275", "日本97.8%"), "kr": T("c275", "韓国90.6%"), "ind": T("c275", "インド100%")},
+        "outputs": [
+            ("日本は2.2%", lambda v: "日本は" + _cage_free(v["jp"]) + "%"),
+            ("韓国は9.4%", lambda v: "韓国は" + _cage_free(v["kr"]) + "%"),
+            ("インドは0%", lambda v: "インドは" + _cage_free(v["ind"]) + "%"),
+            ("約4.3倍", lambda v: "約" + fmt((100 - v["kr"]) / (100 - v["jp"]), 1) + "倍"),
+        ],
+    },
+    "c281": {
+        "inputs": {
+            "at": T("c273", "オーストリア0%"), "se": T("c273", "スウェーデン0.5%"), "de": T("c273", "ドイツ3.1%"),
+            "ch": T("c274", "スイス0%"), "no": T("c274", "ノルウェー3.4%"),
+        },
+        "outputs": [
+            ("オーストリア100%", lambda v: "オーストリア" + _cage_free(v["at"]) + "%"),
+            ("スイス100%", lambda v: "スイス" + _cage_free(v["ch"]) + "%"),
+            ("スウェーデン99.5%", lambda v: "スウェーデン" + _cage_free(v["se"]) + "%"),
+            ("ドイツ96.9%", lambda v: "ドイツ" + _cage_free(v["de"]) + "%"),
+            ("ノルウェー96.6%", lambda v: "ノルウェー" + _cage_free(v["no"]) + "%"),
+        ],
+    },
+    "c282": {
+        "inputs": {"us": T("c276", "米国56%")},
+        "outputs": [("44%", lambda v: _cage_free(v["us"]) + "%")],
+    },
+    "c285": {
+        "inputs": {"jp": T("c284", "96.6%")},
+        "outputs": [("3.4%", lambda v: _cage_free(v["jp"]) + "%")],
+    },
     "c404b": {
         "inputs": {
             "birds": T("c404", "52.55"), "birds_max": T("c404", "75"),
@@ -244,7 +288,7 @@ def check_calcs(claims: dict[str, dict]) -> dict[str, dict]:
                 if src not in claims or arg not in claims[src]["claim"]:
                     problems.append(f"材料の {src} の文面に「{arg}」がありません")
                     continue
-                values[name] = Fraction(arg.replace(",", ""))
+                values[name] = _number(arg)
         if not problems:
             for literal, expr in spec["outputs"]:
                 got = expr(values)

@@ -131,11 +131,10 @@ def read_cagefree() -> dict[str, list[dict]]:
 def read_cagefree_world() -> list[dict]:
     """各国のケージフリー割合（羽数ベース）。
 
-    出典は Our World in Data のデータセット（CC BY）。各国の最新年の値だけを
-    持つ。`show` は既定のグラフに出す国の目印で、表ビューには全件を出す。
-    source が owid の行は scripts/fetch_owid.py が毎月取り直す。
-    韓国だけは OWID に無いので、韓国政府の統計を手で入れている。
-    日本も OWID の値（2018年）で、ARC の調査値はページの注で示す。
+    出典は、鶏鳴新聞（2026年11月15日）が載せた世界鶏卵機関（WEO）の統計。各国のレポーターが
+    WEO に報告した飼養システム別の羽数割合のうち「ケージ」の割合（cage_pct）を持ち、
+    ケージフリーの割合は 100 − cage_pct で求める。2025年の報告がない国は2024年の値。
+    WEO の年次統計は会員向けで取り直せないので、行は手で直す（data/README.md）。
     """
     path = DATA_DIR / "cagefree_world.csv"
     if not path.exists():
@@ -143,26 +142,19 @@ def read_cagefree_world() -> list[dict]:
     out = []
     with open(path, newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
+            cage = float(r["cage_pct"])
+            if not 0 <= cage <= 100:
+                raise SystemExit(f"cagefree_world.csv: {r['country']} の cage_pct が 0〜100 の外です（{cage}）")
             out.append(with_source({
                 "country": r["country"],
                 "code": r["code"],
                 "year": int(r["year"]),
-                "share": float(r["share_pct"]),
+                "cage": cage,
+                "share": round(100 - cage, 2),
                 "source": r["source"],
-                "basis": r.get("basis", ""),
-                "show": r["show"] == "1",
             }, r))
     out.sort(key=lambda c: -c["share"])
     return out
-
-
-def read_owid_meta() -> dict:
-    """OWID 側の更新日と次回更新予定（scripts/fetch_owid.py が書く）。"""
-    path = DATA_DIR / "owid_cagefree_meta.json"
-    if not path.exists():
-        return {}
-    meta = json.loads(path.read_text(encoding="utf-8"))
-    return {k: meta.get(k, "") for k in ("last_updated", "next_update")}
 
 
 def read_cagefree_sea() -> list[dict]:
@@ -476,7 +468,6 @@ def main() -> None:
         "cagefree": read_cagefree(),
         # 各国のケージフリー割合 — Our World in Data（CC BY）。日本のみ ARC 調査
         "cagefree_world": read_cagefree_world(),
-        "owid_cagefree": read_owid_meta(),
         # アジア各国のケージフリー率 — GCAW の集計（日本の値は国内調査と食い違う）
         "cagefree_asia": read_rows("cagefree_asia.csv", floats=("share_pct",)),
         # 母豚の繁殖サイクル — 広岡（2018）のシミュレーションモデルのベース条件
