@@ -1,9 +1,0 @@
-{
-  "chart": "https://ourworldindata.org/grapher/eggs-cage-free",
-  "title": "Share of egg-laying hens in cage-free systems",
-  "citation": "European Commission (2026) and other sources – processed by Our World in Data",
-  "last_updated": "2026-06-11",
-  "next_update": "2027-06-11",
-  "timespan": "1996-2025",
-  "processing": "- Data for the UK, US, and EU member states are sourced from official statistics. Data for other countries are taken from a compilation by the Welfare Footprint Institute, which combines national statistics and industry reports.\n- For the UK, hen housing counts and shares are approximated from the share of eggs produced in each housing type, due to limited data availability.\n- For the US, pastured hens are included under free-range, and organic hens not reported as free-range or pastured are included under barn or aviary."
-}

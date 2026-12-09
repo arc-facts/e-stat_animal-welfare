@@ -13,9 +13,9 @@ spreadsheet_id = "1apK7BnjQYV4SzgDQ38D3_I10LEsSVJYcshWpsQdL1YQ"
 # タブ名 = 書き出し先のCSV名。タブ名はシート側のタブ名と完全一致させる。
 # ここに無いタブは無視される（メモ用のタブを自由に足してよい）。
 #
-# cagefree_world（各国のケージフリー割合）は取り込まない。値を Our World in Data から
-# scripts/fetch_owid.py が毎月取り直しており、シートの値で上書きすると食い違うため。
-# 国名・出典の説明や、OWID に無い韓国の行を直すときは data/cagefree_world.csv を直接編集する。
+# cagefree_world（各国のケージフリー割合）は取り込まない。鶏鳴新聞が載せた WEO の統計から
+# 写した値で、主張（data/claim_bindings.csv）に結び付けてある。直すときは
+# data/cagefree_world.csv を直接編集し、主張の文面と結び付けもあわせて直す。
 [tabs]
 cagefree = "cagefree.csv"
 cagefree_types = "cagefree_types.csv"
