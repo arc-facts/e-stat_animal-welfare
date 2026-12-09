@@ -1147,7 +1147,7 @@
       Math.round(widest(rows.map(function (r) { return r.label; }), narrow ? 12 : 13)) + 12);
     var valueW = narrow ? 74 : 92;
     var track = Math.max(60, W - labelW - valueW - 10);
-    var H = rows.length * (BAR + GAP) - GAP + 4;
+    var H = rows.length * (BAR + GAP) - GAP + 20;
 
     var svg = '<svg viewBox="0 0 ' + W + " " + H +
       '" role="img" aria-label="ブロイラーの飼養密度の比較（1平方メートル当たりのキログラム）">';
