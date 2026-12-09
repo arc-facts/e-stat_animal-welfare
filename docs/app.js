@@ -1321,18 +1321,27 @@
         "その場合は" + fmtPlain(end) + "日齢（約" + (end / 365).toFixed(1) +
         "歳）で屠殺されます。" + fc("c301 c302", "d-sow-cull") + "最近は4産前後、あるいはそれ以下で淘汰される例も報告されています。" +
         fc("c307", "d-sow-parity") +
-        "繁殖に使われる" + fmtPlain(breeding) + "日のうち、妊娠か授乳にあたる期間が<strong>" +
-        fmtPlain(confined) + "日（" + Math.round(confined / breeding * 100) + "%）</strong>。" + fc("c302", "d-sow-confined") +
-        "日本では繁殖用の雌豚にストールを常用している農場が91.6%を占め、授乳期は分娩ストールに入れられるため、" +
-        "この期間の大半で母豚は向きを変えることができません。" + fc("c303 c304", "d-sow-stall") +
         "淘汰された母豚は廃用母豚として食肉になります。" + fc("c312", "d-sow-meat") +
         "ブタはイノシシと同じ種で、最長寿命は飼育下で" + SOW_MAX_YEARS + "年とされますが、母豚が淘汰されるのはその約" +
         Math.round(end / 365 / SOW_MAX_YEARS * 100) + "%の年齢です。" + fc("c313 c314", "d-sow-lifespan");
     }
+    /* この節でいちばん伝えたいこと。図より前に、大きな字で置く。 */
+    var pct = Math.round(confined / breeding * 100);
+    var thesis = document.getElementById("sowlife-thesis");
+    if (thesis) {
+      thesis.innerHTML = "一生のほとんどの期間、母豚は身動きがとれません" +
+        '<span class="nw">（繁殖期間の<span class="hero-num">' + pct + "%</span>）</span>";
+    }
+    var lead = document.getElementById("sowlife-lead");
+    if (lead) {
+      lead.innerHTML = "繁殖に使われる" + fmtPlain(breeding) + "日のうち、妊娠か授乳にあたる期間が<strong>" +
+        fmtPlain(confined) + "日（" + pct + "%）</strong>。" + fc("c302", "d-sow-confined") +
+        "日本では繁殖用の雌豚にストールを常用している農場が91.6%を占め、授乳期は分娩ストールに入れられるため、" +
+        "この期間の大半で母豚は向きを変えることができません。" + fc("c303 c304", "d-sow-stall");
+    }
     var sub = document.getElementById("sowlife-sub");
     if (sub) {
-      sub.textContent = "一生のほとんどの期間、母豚は身動きがとれません（繁殖期間の" +
-        Math.round(confined / breeding * 100) + "%）/ 1巻き＝1回の繁殖サイクル（" + fi +
+      sub.textContent = "日齢 / 1巻き＝1回の繁殖サイクル（" + fi +
         "日）/ 出典: 広岡博之（2018）日本畜産学会報 89(4) のベース条件（生産現場への聞き取りによる）";
     }
   }

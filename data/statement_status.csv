@@ -98,11 +98,10 @@ d048,FALSE,,4b92491e13fa
 d049,FALSE,,a31ae5e5c4bf
 d-density,FALSE,,246d5e3e7185
 d050,FALSE,,003d0b74ba40
-d051,FALSE,,4f25752418d3
-d-sow-cull,FALSE,,ee5e2bdb541d
-d-sow-parity,FALSE,,ea9114aba209
 d-sow-confined,FALSE,,ed59dfb6a493
 d-sow-stall,FALSE,,27172de7891b
+d-sow-cull,FALSE,,ee5e2bdb541d
+d-sow-parity,FALSE,,ea9114aba209
 d-sow-meat,FALSE,,728d547fd181
 d-sow-lifespan,FALSE,,81b4c199772d
 d052,FALSE,,4ee32b8cc266
@@ -115,6 +114,7 @@ d057,FALSE,,716714b705d2
 d058,FALSE,,67c723b50392
 d059,FALSE,,44c8300ddb6e
 d060,FALSE,,a53fadfb896e
+d051,FALSE,,4f25752418d3
 d061,FALSE,,c4125f05d8f5
 d062,FALSE,,56fd3b1104c9
 d063,FALSE,,cb529bac9edd
