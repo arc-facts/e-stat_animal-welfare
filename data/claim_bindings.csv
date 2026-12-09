@@ -48,3 +48,9 @@ c137a,fte.csv,species=beef;year=2022,labor_hours,6455,1
 c137a,fte.csv,species=beef;year=2022,headcount,207.6,1
 c137b,fte.csv,species=beef;year=2010,labor_hours,3768,
 c137c,fte.csv,species=beef;year=2010,headcount,96.9,
+c213,faostat.csv,series=sea6_laying_hens;area=Indonesia;year=2024,value,414758,1
+c213,faostat.csv,series=sea6_laying_hens;area=Malaysia;year=2024,value,111373,1
+c213,faostat.csv,series=sea6_laying_hens;area=Philippines;year=2024,value,141721,1
+c213,faostat.csv,series=sea6_laying_hens;area=Singapore;year=2024,value,4198,1
+c213,faostat.csv,series=sea6_laying_hens;area=Thailand;year=2024,value,97665,1
+c213,faostat.csv,series=sea6_laying_hens;area=Viet Nam;year=2024,value,123073,1
