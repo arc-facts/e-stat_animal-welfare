@@ -175,7 +175,7 @@ API で取得しています。1975年以降。
 確認する人が見るのは、材料の行（出典と照らし合わせる）だけです。計算の行は
 `scripts/claim_calcs.py` に式を書いておき、ビルドのたびに材料の値から機械で計算し直します。
 計算し直した結果が主張の文面と合っていて、材料の行がすべて確認済みなら、計算の行も
-確認済みとして扱います。シートの計算の行には、checked_by に「機械で計算」と入れておきます。
+確認済みとして扱います。シートでは、計算の行を claim タブではなく calc タブに置き、checked_by に「機械で計算」と入れておきます。
 新しい計算の主張を足したら、`claim_calcs.py` の `CALCS` に式を足します
 （`python scripts/claim_calcs.py` で、全部の式が合うか、式の無い計算の主張が無いかを確かめられます）。
 
@@ -236,11 +236,12 @@ API で取得しています。1975年以降。
 
 ### シートとの往復
 
-シートには2つのタブを置きます。
+シートには3つのタブを置きます。
 
 | タブ | 1行 | 列の並び | 確かめること |
 |---|---|---|---|
 | `claim` | 1つの主張と1つの出典 | 主張 → 資料名 → 確認箇所 → リンク → チェック（→ 確認に使わない列） | 主張が出典で支持されるか |
+| `calc` | 機械で計算し直す1つの主張 | claim タブと同じ列 → 材料の確認状況 | 人は確かめない（材料がどこまで確認済みかを見る） |
 | `statement` | サイト上の1つの記述 | 記述 → 含まれる主張の文面 → 主張の確認状況 → チェック（→ 主張ID・掲載箇所） | どの記述がどの主張に乗っているか、主張の確認がどこまで進んだか（チェックの列はマークに使わない） |
 
 statement タブの `claims_checked`（例: 「1/4 確認済み」「すべて確認済み（5件）」）と
@@ -254,7 +255,7 @@ claim タブにチェックを入れると、statement タブのこの2列もす
 ```
 node scripts/extract_statements.mjs    # サイトの文面やマークを変えたら data/statements.csv を作り直す
 python scripts/sync_claims.py status   # シートの進捗を見る（氏名は表示しない）
-python scripts/sync_claims.py build    # build/claim-import.csv・build/statement-import.csv・build/claim-import.xlsx を作る
+python scripts/sync_claims.py build    # build/claim-import.csv・build/calc-import.csv・build/statement-import.csv・build/claim-import.xlsx を作る
 ```
 
 `build` はシートの検証列を読み、リポジトリの定義と突き合わせて、**ボランティアの
