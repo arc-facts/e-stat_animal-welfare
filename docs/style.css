@@ -74,6 +74,8 @@ body {
    - 欧文には app.js が lang="en" を付け、単語の途中でハイフンを入れて折り返せるようにする
      （そうしないと、長い英単語の前の行だけ短くなる）。
    - 英語の書誌が並ぶ出典の一覧は、どの幅でも左揃えにする。
+   - 段落に max-width を掛けない。段落は、上下の罫線やカードと同じ幅まで広げる
+     （途中の幅で折り返すと、右が空いて不自然な改行に見える。2026-12 に外した）。
    scripts/check_page_text.py と scripts/check_wrap.mjs がこの決まりを検査する。 */
 @media (min-width: 640px) {
   body { text-align: justify; }
@@ -287,7 +289,6 @@ a:hover { text-decoration-thickness: 2px; }
 }
 .lede {
   margin: 0;
-  max-width: 38em;
   color: var(--ink-2);
 }
 
@@ -314,7 +315,6 @@ a:hover { text-decoration-thickness: 2px; }
 .notice {
   margin: 20px 0 0;
   padding: 14px 18px;
-  max-width: 46em;
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-left: 3px solid var(--rule-2);
@@ -353,12 +353,11 @@ main {
 }
 .section > .desc {
   margin: 0 0 24px;
-  max-width: 40em;
   color: var(--ink-2);
   font-size: 0.97rem;
 }
 
-.prose { margin: 24px 0 0; max-width: 40em; color: var(--ink-2); font-size: 0.97rem; }
+.prose { margin: 24px 0 0; color: var(--ink-2); font-size: 0.97rem; }
 .prose p { margin: 0 0 0.9em; }
 .prose p:last-child { margin-bottom: 0; }
 
@@ -419,7 +418,6 @@ main {
 .section > .desc--mid { margin-top: 30px; }
 .thesis-note {
   margin: 14px 0 0;
-  max-width: 38em;
   font-size: 0.92rem;
   line-height: 1.85;
   color: var(--ink-2);
@@ -747,7 +745,6 @@ details.qa > summary::before { font-size: 1.1rem; }
   padding-top: 18px;
   border-top: 3px solid var(--ink);
 }
-.part > .desc { max-width: 40em; }
 
 /* --- 節の中の小見出し --- */
 .subhead {
@@ -956,6 +953,9 @@ sup.fc {
   margin-left: 0.1em;
   white-space: nowrap;
 }
+/* マークを文末から切り離さない（マークだけが次の行の頭に送られないようにする）。
+   U+2060 は幅のない「ここで改行しない」文字。 */
+sup.fc::before { content: "\2060"; }
 .fc-btn {
   position: relative;
   display: inline-block;
