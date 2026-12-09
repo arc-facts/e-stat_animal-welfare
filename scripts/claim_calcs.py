@@ -232,6 +232,10 @@ CALCS: dict[str, dict] = {
         "inputs": {"us": T("c276", "米国56%")},
         "outputs": [("44%", lambda v: _cage_free(v["us"]) + "%")],
     },
+    "c285": {
+        "inputs": {"jp": T("c284", "96.6%")},
+        "outputs": [("3.4%", lambda v: _cage_free(v["jp"]) + "%")],
+    },
     "c404b": {
         "inputs": {
             "birds": T("c404", "52.55"), "birds_max": T("c404", "75"),
