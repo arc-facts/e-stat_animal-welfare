@@ -167,6 +167,15 @@ CALCS: dict[str, dict] = {
             ("Annoying は約290日分", lambda v: "Annoying は約" + fmt(v["annoying"] / v["awake"]) + "日分"),
         ],
     },
+    # 痛みの時間の推計が置いている産卵期間（サイクル70週−産卵開始20週齢）
+    "c287": {
+        "inputs": {"cycle": T("c286", "70週"), "onset": T("c286", "20週齢"), "awake": T("c254", "16")},
+        "outputs": [
+            ("50週", lambda v: fmt(v["cycle"] - v["onset"]) + "週"),
+            ("350日", lambda v: fmt((v["cycle"] - v["onset"]) * 7) + "日"),
+            ("5,600時間", lambda v: fmt((v["cycle"] - v["onset"]) * 7 * v["awake"], comma=True) + "時間"),
+        ],
+    },
     # 母豚の淘汰日齢（広岡 2018 の式(1)）と、妊娠・授乳の日数
     # 1FTE当たりの飼養数（採卵養鶏以外）。2010年は労働時間と頭数・羽数が別の表にある
     "c134": _per_fte("c134", "2010年82,319羽", "2022年99,898羽", "（1.2倍）"),
