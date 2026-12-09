@@ -65,6 +65,13 @@ body {
   line-break: strict;
   overflow-wrap: break-word;
 }
+/* 行を文節の切れ目で折り返す（「一/生」「以/下」のように語の途中で切らない）。
+   対応していないブラウザではこれまでどおり。行が短いと右端の凸凹が目立つので、
+   本文は幅のある画面だけにし、見出しはどの幅でも効かせる。 */
+h1, h2, h3, summary, .thesis { word-break: auto-phrase; }
+@media (min-width: 640px) {
+  body { word-break: auto-phrase; }
+}
 
 h1, h2, h3, .thesis, .rail a, .tile .value, .fact-big, .hero-num {
   font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic",
