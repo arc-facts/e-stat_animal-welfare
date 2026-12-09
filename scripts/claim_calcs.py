@@ -44,6 +44,32 @@ def fmt(x: Fraction, digits: int = 0, comma: bool = False) -> str:
     return f"{d:,}" if comma else f"{d}"
 
 
+def _per_fte(cid: str, old: str, new: str, ratio: str) -> dict:
+    """1FTE当たりの頭数・羽数。材料は cid+a（2022年）、cid+b（2010年の労働時間）、cid+c（2010年の頭数・羽数）。
+
+    old・new・ratio は主張の文面にある文字（例: 「2010年348頭」「2022年495頭」「（1.4倍）」）。
+    """
+    unit = old[-1]
+    def per(head, hours):
+        return head / (hours / FTE_HOURS)
+    return {
+        "inputs": {
+            "head": B(cid + "a", "headcount"), "hours": B(cid + "a", "labor_hours"),
+            "head0": B(cid + "c", "headcount"), "hours0": B(cid + "b", "labor_hours"),
+        },
+        "outputs": [
+            (old, lambda v: "2010年" + fmt(per(v["head0"], v["hours0"]), 0, True) + unit),
+            (new, lambda v: "2022年" + fmt(per(v["head"], v["hours"]), 0, True) + unit),
+            (ratio, lambda v: "（" + fmt(per(v["head"], v["hours"]) / per(v["head0"], v["hours0"]), 1) + "倍）"),
+        ],
+    }
+
+
+def _cull_age(v: dict) -> Fraction:
+    """広岡(2018)の式(1)：初回交配＋妊娠＋（繁殖サイクル−1）×分娩間隔＋授乳。"""
+    return v["mating"] + v["gestation"] + (v["cycles"] - 1) * v["interval"] + v["lactation"]
+
+
 # 主張ID → 材料（inputs）と、主張の文面に書かれているはずの結果（outputs）。
 # outputs は（文面にある文字, 式）。式が文字を返せばその文字と一致すること、
 # 真偽を返せば真であることを確かめる。
@@ -129,6 +155,26 @@ CALCS: dict[str, dict] = {
         ],
     },
     # 母豚の淘汰日齢（広岡 2018 の式(1)）と、妊娠・授乳の日数
+    # 1FTE当たりの飼養数（採卵養鶏以外）。2010年は労働時間と頭数・羽数が別の表にある
+    "c134": _per_fte("c134", "2010年82,319羽", "2022年99,898羽", "（1.2倍）"),
+    "c135": _per_fte("c135", "2010年348頭", "2022年495頭", "（1.4倍）"),
+    "c136": _per_fte("c136", "2010年14頭", "2022年18頭", "（1.3倍）"),
+    "c137": _per_fte("c137", "2010年53頭", "2022年67頭", "（1.3倍）"),
+    # 母豚の淘汰日齢を年に直し、最長寿命と比べる
+    "c314": {
+        "inputs": {
+            "mating": T("c301b", "240"),
+            "gestation": T("c301", "114"), "lactation": T("c301", "21"),
+            "interval": T("c301", "159"), "cycles": T("c301", "6"),
+            "max": T("c313", "27"),
+        },
+        "outputs": [
+            ("1,170日齢", lambda v: fmt(_cull_age(v), 0, True) + "日齢"),
+            ("約3.2年", lambda v: "約" + fmt(_cull_age(v) / 365, 1) + "年"),
+            ("27年", lambda v: fmt(v["max"]) + "年"),
+            ("約12%", lambda v: "約" + fmt(_cull_age(v) / 365 / v["max"] * 100) + "%"),
+        ],
+    },
     "c302": {
         "inputs": {
             "mating": T("c301b", "240"),

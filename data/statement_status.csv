@@ -11,10 +11,10 @@ d-perfarm-layers,FALSE,,2ca4675f41bb
 d-perfarm-broilers,FALSE,,53d1edac83b2
 d-perfarm-pigs,FALSE,,c5d550304874
 d-fte-layer,FALSE,,fbe3f848b59c
-d-fte-broiler,FALSE,,d99f81b521da
-d-fte-pig,FALSE,,0e6c2184f313
-d-fte-dairy,FALSE,,e3bf8cac620a
-d-fte-beef,FALSE,,2b489b2d843d
+d-fte-broiler,FALSE,,a5a6d5230d83
+d-fte-pig,FALSE,,03a349b52fcf
+d-fte-dairy,FALSE,,1b583b6888e0
+d-fte-beef,FALSE,,57619a1c8d03
 d006,FALSE,,370a21cb08d4
 d007,FALSE,,8951655acf3a
 d008,FALSE,,80de0a9a155d
@@ -22,7 +22,7 @@ d009,FALSE,,216bbea651aa
 d010,FALSE,,d914acce86b3
 d-cf-types,FALSE,,32043109df92
 d011,FALSE,,be724ef92405
-d012,FALSE,,a33d6474e18e
+d012,FALSE,,6912285f122b
 d-cf-est-arc-2025,FALSE,,a55e9d1b8bb0
 d-cf-est-azabu-2025,FALSE,,40ebe6ae94db
 d-cf-est-weo-2023,FALSE,,c4a9a3515273
@@ -54,7 +54,7 @@ d023,FALSE,,babe220d4b8d
 d024,FALSE,,f073250c63d8
 d025,TRUE,,9d88ecb00b40
 d026,FALSE,,c0044c9d3fc1
-d027,FALSE,,c84bb2e55ee4
+d027,FALSE,,c624d656061b
 d028,FALSE,,fbdb33c8df44
 d029,FALSE,,d14b962f7dc4
 d030,FALSE,,7c032d895a27
@@ -101,8 +101,8 @@ d-sow-cull,FALSE,,ee5e2bdb541d
 d-sow-parity,FALSE,,ea9114aba209
 d-sow-confined,FALSE,,ed59dfb6a493
 d-sow-stall,FALSE,,27172de7891b
-d-sow-meat,FALSE,,96a297ee4797
-d-sow-lifespan,FALSE,,34a24a80b6e3
+d-sow-meat,FALSE,,728d547fd181
+d-sow-lifespan,FALSE,,81b4c199772d
 d052,FALSE,,4ee32b8cc266
 d053,FALSE,,9a54fc7701ea
 d054,FALSE,,7bae795a34dc

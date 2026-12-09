@@ -679,11 +679,11 @@
     if (!host) return;
     var fte = d.fte || {};
     var species = [
-      { key: "layer", name: "採卵養鶏", color: C.layers, unit: "羽" },
-      { key: "broiler", name: "ブロイラー養鶏", color: C.broilers, unit: "羽" },
-      { key: "pig", name: "養豚", color: C.pigs, unit: "頭" },
-      { key: "dairy", name: "酪農", color: C.dairy, unit: "頭" },
-      { key: "beef", name: "肉用牛（肥育牛）", color: C.beef, unit: "頭" }
+      { key: "layer", name: "採卵養鶏", color: C.layers, unit: "羽", claim: "c131" },
+      { key: "broiler", name: "ブロイラー養鶏（年間の販売羽数）", color: C.broilers, unit: "羽", claim: "c134" },
+      { key: "pig", name: "養豚", color: C.pigs, unit: "頭", claim: "c135" },
+      { key: "dairy", name: "酪農", color: C.dairy, unit: "頭", claim: "c136" },
+      { key: "beef", name: "肉用牛（肥育牛）", color: C.beef, unit: "頭", claim: "c137" }
     ];
     host.innerHTML = "";
     species.forEach(function (s) {
@@ -706,7 +706,7 @@
         '<div class="label"><span class="key" style="background:' + s.color + '"></span>' + s.name + "</div>" +
         '<div class="fte-bars">' + bar(2010, y0) + bar(2022, y1) + "</div>" +
         '<div class="sub">1FTE（年間2,080時間）当たり・' + ratio.toFixed(1) + "倍に増加" +
-        fc(s.key === "layer" ? "c131" : "", "d-fte-" + s.key) + "</div>";
+        fc(s.claim, "d-fte-" + s.key) + "</div>";
       host.appendChild(card);
     });
   }
@@ -1186,6 +1186,7 @@
     var host = document.getElementById("chart-sow-life");
     if (!host) return;
     var s = d.sow_cycle || {};
+    var SOW_MAX_YEARS = 27;   // Sus scrofa の最長寿命（AnAge、主張 c313）
     if (!s.cull_age_days) { host.innerHTML = '<p class="empty-note">データを取得中です。</p>'; return; }
 
     var mate = s.first_mating_age_days, preg = s.gestation_days,
@@ -1320,8 +1321,9 @@
         fmtPlain(confined) + "日（" + Math.round(confined / breeding * 100) + "%）</strong>。" + fc("c302", "d-sow-confined") +
         "日本では繁殖用の雌豚にストールを常用している農場が91.6%を占め、授乳期は分娩ストールに入れられるため、" +
         "この期間の大半で母豚は向きを変えることができません。" + fc("c303 c304", "d-sow-stall") +
-        "淘汰された母豚は廃用母豚として食肉になります。" + fc("", "d-sow-meat") +
-        "豚の寿命は10〜15年とされますが、その3分の1にも満たない年齢です。" + fc("", "d-sow-lifespan");
+        "淘汰された母豚は廃用母豚として食肉になります。" + fc("c312", "d-sow-meat") +
+        "ブタはイノシシと同じ種で、最長寿命は飼育下で" + SOW_MAX_YEARS + "年とされますが、母豚が淘汰されるのはその約" +
+        Math.round(end / 365 / SOW_MAX_YEARS * 100) + "%の年齢です。" + fc("c313 c314", "d-sow-lifespan");
     }
     var sub = document.getElementById("sowlife-sub");
     if (sub) {
