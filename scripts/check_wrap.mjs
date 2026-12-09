@@ -13,6 +13,8 @@
  * 2. 両端揃えの段落で、字間が開きすぎる行が無いこと。左揃えにしたときの空きが
  *    行の長さの STRETCH_LIMIT を超える行は、両端揃えにすると字間が目立って開く。
  * 3. word-break: auto-phrase が見出し（HEADINGS）以外に掛かっていないこと。
+ * 4. 折り返している段落が、親の幅いっぱいまで広がっていること。段落に max-width を掛けると、
+ *    上下の罫線やカードより手前で折り返し、右が空く。
  *
  * 必要なもの: Node.js と Playwright（scripts/extract_statements.mjs と同じ）。
  * ソースの書き方の検査は scripts/check_page_text.py が行う。
@@ -141,10 +143,12 @@ for (const width of WIDTHS) {
           chars.push({ c: v[i], left: q.left, right: q.right, top: q.top, bottom: q.bottom, nowrap, node, i });
         }
       }
+      let wrapped = false;
       for (let k = 1; k < chars.length; k++) {
         const a = chars[k - 1], c = chars[k];
         if (!(c.top > a.top + fs * 0.6 && c.left < a.right - 1)) continue; // 改行ではない
         lines++;
+        wrapped = true;
         // 英単語の途中でハイフンを入れて折り返した行は、右端まで詰まっている
         if (!a.atom && !c.atom && a.node === c.node && a.i + 1 === c.i && isWord(a.c) && isWord(c.c)) continue;
         // 単語の間で折り返したときは、行末の空白が消えている。続けて置くならその幅が要る
@@ -192,6 +196,19 @@ for (const width of WIDTHS) {
           });
         }
       }
+      // 折り返している段落が、親の幅より狭く抑えられていないか
+      const parent = b.parentElement;
+      if (wrapped && parent && cs.maxWidth !== "none" && cs.float === "none" && cs.position !== "absolute") {
+        const pcs = getComputedStyle(parent);
+        const avail = parent.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight) -
+          parseFloat(cs.marginLeft) - parseFloat(cs.marginRight);
+        if (/^(block|list-item)$/.test(cs.display) && !/flex|grid/.test(pcs.display) && box.width < avail - 2) {
+          problems.push({
+            kind: "narrow", where: label(b),
+            gap: Math.round(box.width) + "px / " + Math.round(avail) + "px", text: b.textContent.trim().slice(0, 24),
+          });
+        }
+      }
     }
     return { lines, problems };
   });
@@ -203,6 +220,7 @@ for (const width of WIDTHS) {
       "early-break": "早すぎる改行",
       br: "文の途中の <br>",
       stretch: "両端揃えで字間が開きすぎる",
+      narrow: "段落が親の幅より狭い（max-width）",
       "auto-phrase": "見出し以外に auto-phrase",
     }[p.kind];
     console.log(`  [${what}] ${p.where} ${p.gap || ""} … ${p.text}`);
