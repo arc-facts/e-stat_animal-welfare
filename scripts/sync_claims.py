@@ -2,14 +2,17 @@
 """主張の台帳（claim タブ）とリポジトリの間を往復させる。
 
     python scripts/sync_claims.py status         # シートの進捗を表示（氏名は伏せる）
-    python scripts/sync_claims.py build          # 取り込み用CSV（claim・statement タブ）とxlsxを作る
+    python scripts/sync_claims.py build          # 取り込み用CSV（claim・calc・statement タブ）とxlsxを作る
     python scripts/sync_claims.py export-status  # 確認済みかどうかを data/claim_status.csv と
                                                  # data/statement_status.csv に書く
 
-シートの2つのタブ
+シートの3つのタブ
 -----------------
   claim      1行＝1つの主張と1つの出典。「主張 → 資料名 → 確認箇所 → リンク → チェック」の順。
              ボランティアはリンクを開き、確認箇所で主張が支持されるかを確かめる。
+             人が確かめる主張だけを置く。
+  calc       機械で計算し直す主張（claim_calcs.py に式がある「計算」の主張）。列は claim タブと
+             同じで、右端に材料の確認状況（数式）が付く。人のチェックは要らない。
   statement  1行＝サイト上の1つの記述（文末マーク1つ）。data/statements.csv から作る
              （scripts/extract_statements.mjs がサイトを描画して書き出す）。
              どの記述がどの主張に乗っているか、主張の確認がどこまで進んだかを見る表。
@@ -27,7 +30,8 @@
          … サイトの記述と対になるもの。サイトを直す人（Claude を含む）が書く。
          1行は「1つの主張と1つの出典」。kind が「計算」の行は出典を持たず、
          derived_from に材料の主張を並べる（計算は claim_calcs.py が機械で確かめる。
-         人のチェックは要らず、シートの checked_by に「機械で計算」と入れておく）。
+         人のチェックは要らないので、シートでは claim タブではなく calc タブに置き、
+         checked_by に「機械で計算」と入れておく）。
   検証   checked / checked_by / checked_on / memo
          … ボランティアが書き込むもの。checked_by は個人名。
 
@@ -66,6 +70,7 @@ MACHINE_MARK = "機械で計算"   # 計算の主張の checked_by に入れて�
 CLAIMS = ROOT / "data" / "claims.csv"
 SOURCES = ROOT / "data" / "sources.csv"
 OUT = ROOT / "build" / "claim-import.csv"
+OUT_CALC = ROOT / "build" / "calc-import.csv"
 OUT_STATEMENTS = ROOT / "build" / "statement-import.csv"
 OUT_XLSX = ROOT / "build" / "claim-import.xlsx"
 STATUS = ROOT / "data" / "claim_status.csv"
@@ -76,6 +81,7 @@ BINDINGS = ROOT / "data" / "claim_bindings.csv"
 
 SHEET_ID = "1apK7BnjQYV4SzgDQ38D3_I10LEsSVJYcshWpsQdL1YQ"
 TAB = "claim"                                   # 単数。シート側のタブ名と一致させる
+CALC_TAB = "calc"                               # 機械で計算し直す主張のタブ
 STATEMENT_TAB = "statement"
 GVIZ = ("https://docs.google.com/spreadsheets/d/{id}"
         "/gviz/tq?tqx=out:csv&sheet={tab}")
@@ -87,6 +93,8 @@ VERIFICATION = ["checked", "checked_by", "checked_on", "memo"]
 # 確認に使わない列は右に寄せる。on_site は、その主張がいまサイトに出ているか（掲載中／未掲載）
 CLAIM_TAB = (["claim_id", "on_site", "claim", "source_title", "location", "source_url"] + VERIFICATION
              + ["kind", "derived_from", "section", "source_id", "source_text"])
+# calc タブは claim タブと同じ列に、材料の確認状況（数式）を足したもの
+CALC_TAB_COLS = CLAIM_TAB + ["materials_checked", "materials_unchecked"]
 ON_SITE, OFF_SITE = "掲載中", "未掲載"
 # statement タブ: 記述1件につき1行。記述の文面の横に、含まれる主張の文面を並べる
 STATEMENT_DEF = ["statement_id", "section", "heading", "text", "claim_ids", "claims", "check_ids"]
@@ -115,10 +123,12 @@ def fetch_tab(tab: str, key: str) -> list[dict] | None:
 
 
 def fetch_sheet() -> list[dict]:
+    """主張の行をすべて読む。claim タブと、機械で計算する主張を置く calc タブを合わせて返す。"""
     rows = fetch_tab(TAB, "claim_id")
     if rows is None:
         sys.exit(f"claim タブを読めなかった。タブ名（{TAB}）と共有設定を確認する。")
-    return rows
+    # calc タブがまだ無いシートでも動くようにする
+    return rows + (fetch_tab(CALC_TAB, "claim_id") or [])
 
 
 def fetch_statements() -> list[dict]:
@@ -253,20 +263,30 @@ def col_letter(cols: list[str], name: str) -> str:
     return s
 
 
+def calc_formulas(row: int, xlsx: bool) -> dict[str, str]:
+    """calc タブの1行分の数式。材料の主張（derived_from）の確認状況を claim タブから出す。"""
+    f = status_formulas(f"${col_letter(CALC_TAB_COLS, 'derived_from')}{row}", xlsx, none="材料なし")
+    return {"materials_checked": f["claims_checked"], "materials_unchecked": f["claims_unchecked"]}
+
+
 def statement_formulas(row: int, xlsx: bool) -> dict[str, str]:
-    """statement タブの1行分の数式。claim タブの checked を見て、主張の確認状況を出す。
+    """statement タブの1行分の数式。claim タブの checked を見て、主張の確認状況を出す。"""
+    return status_formulas(f"${col_letter(STATEMENT_TAB_COLS, 'check_ids')}{row}", xlsx)
+
+
+def status_formulas(ids: str, xlsx: bool, none: str = "主張なし") -> dict[str, str]:
+    """ids のセル（空白区切りの主張ID）について、claim タブの checked を数える数式。
 
     Google スプレッドシートは xlsx から取り込むと BYROW や SPLIT を解釈できない（#NAME?）ので、
-    どちらの形式でも通る関数だけで書く。check_ids は空白区切りなので、前後に空白を足して探す。
+    どちらの形式でも通る関数だけで書く。ID は空白区切りなので、前後に空白を足して探す。
     xlsx では配列数式として書き、CSV では ARRAYFORMULA で包む。
     """
-    ids = f"${col_letter(STATEMENT_TAB_COLS, 'check_ids')}{row}"
     cid = f"claim!${col_letter(CLAIM_TAB, 'claim_id')}$2:${col_letter(CLAIM_TAB, 'claim_id')}${CLAIM_ROWS}"
     chk = f"claim!${col_letter(CLAIM_TAB, 'checked')}$2:${col_letter(CLAIM_TAB, 'checked')}${CLAIM_ROWS}"
     hit = f'ISNUMBER(SEARCH(" "&{cid}&" "," "&{ids}&" "))'
     ok = f"SUMPRODUCT(({chk}=TRUE)*{hit})"
     n = f'(LEN(TRIM({ids}))-LEN(SUBSTITUTE(TRIM({ids})," ",""))+1)'
-    checked = (f'=IF({ids}="","主張なし",IF({ok}={n},"すべて確認済み（"&{n}&"件）",'
+    checked = (f'=IF({ids}="","{none}",IF({ok}={n},"すべて確認済み（"&{n}&"件）",'
                f'{ok}&"/"&{n}&" 確認済み"))')
     join = "_xlfn.TEXTJOIN" if xlsx else "TEXTJOIN"
     inner = f'{join}(" ",TRUE,IF(({chk}<>TRUE)*{hit},{cid},""))'
@@ -366,9 +386,15 @@ def cmd_build() -> None:
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     rows, reset = merge(sheet, claim_rows(defs), "claim_id", CLAIM_TAB, watch=CLAIM_WATCH)
-    for r in rows:
-        if r["claim_id"] in CALCS and not r["checked_by"].strip():
+    # 機械で計算し直す主張は calc タブへ。人が確かめる主張だけを claim タブに残す
+    calc_rows = [r for r in rows if r["claim_id"] in CALCS]
+    rows = [r for r in rows if r["claim_id"] not in CALCS]
+    reset = [i for i in reset if i not in CALCS]
+    for r in calc_rows:
+        if not r["checked_by"].strip():
             r["checked_by"] = MACHINE_MARK
+    write_csv(OUT_CALC, CALC_TAB_COLS,
+              [{**r, **calc_formulas(i, xlsx=False)} for i, r in enumerate(calc_rows, start=2)])
     st_rows, st_reset = merge(st_sheet, stmts, "statement_id", STATEMENT_TAB_COLS,
                               watch=STATEMENT_WATCH)
     write_csv(OUT, CLAIM_TAB, rows)
@@ -385,8 +411,10 @@ def cmd_build() -> None:
         wb.remove(wb.active)
         widths = {"claim": 46, "text": 46, "claims": 46, "source_title": 28, "location": 28,
                   "source_url": 24, "memo": 24, "source_text": 40, "on_site": 9,
-                  "claims_checked": 18, "claims_unchecked": 18}
-        for title, cols, data in (("claim", CLAIM_TAB, rows), ("statement", STATEMENT_TAB_COLS, st_rows)):
+                  "claims_checked": 18, "claims_unchecked": 18,
+                  "materials_checked": 18, "materials_unchecked": 18}
+        for title, cols, data in (("claim", CLAIM_TAB, rows), ("calc", CALC_TAB_COLS, calc_rows),
+                                  ("statement", STATEMENT_TAB_COLS, st_rows)):
             ws = wb.create_sheet(title)
             ws.append(cols)
             for i, r in enumerate(data, start=2):
@@ -397,6 +425,11 @@ def cmd_build() -> None:
                     ws[f"{col_letter(cols, 'claims_checked')}{i}"] = f["claims_checked"]
                     ref = f"{col_letter(cols, 'claims_unchecked')}{i}"
                     ws[ref] = ArrayFormula(ref, f["claims_unchecked"])
+                elif title == "calc":
+                    f = calc_formulas(i, xlsx=True)
+                    ws[f"{col_letter(cols, 'materials_checked')}{i}"] = f["materials_checked"]
+                    ref = f"{col_letter(cols, 'materials_unchecked')}{i}"
+                    ws[ref] = ArrayFormula(ref, f["materials_unchecked"])
             for j, k in enumerate(cols, start=1):
                 ws.cell(row=1, column=j).font = Font(bold=True)
                 ws.column_dimensions[ws.cell(row=1, column=j).column_letter].width = widths.get(k, 12)
@@ -405,28 +438,29 @@ def cmd_build() -> None:
                         ws.cell(row=i, column=j).alignment = Alignment(wrap_text=True, vertical="top")
             ws.freeze_panes = "B2"
         wb.save(OUT_XLSX)
-        xlsx_note = f"{OUT_XLSX} も書き出した（claim・statement の2タブ。CSVが弾かれたときはこちらを使う）。"
+        xlsx_note = f"{OUT_XLSX} も書き出した（claim・calc・statement の3タブ。CSVが弾かれたときはこちらを使う）。"
     except ImportError:
         xlsx_note = "openpyxl が無いため xlsx は作っていない（pip install openpyxl）。"
 
     kept = sum(r["checked"].strip().upper() == "TRUE" for r in rows)
     st_kept = sum(r["checked"].strip().upper() == "TRUE" for r in st_rows)
     print(f"{OUT} を書き出した（{len(rows)} 件、うち確認済み {kept} 件を保持）。")
+    print(f"{OUT_CALC} を書き出した（機械で計算する主張 {len(calc_rows)} 件）。")
     print(f"{OUT_STATEMENTS} を書き出した（{len(st_rows)} 件、うち確認済み {st_kept} 件を保持）。")
     print(xlsx_note)
     if reset:
         print(f"※ 文面やリンクが変わったためチェックを外した主張: {', '.join(reset)}")
     if st_reset:
         print(f"※ 文面や主張が変わったためチェックを外した記述: {', '.join(st_reset)}")
-    for name, old, new in (("主張", sheet, rows), ("記述", st_sheet, st_rows)):
+    for name, old, new in (("主張", sheet, rows + calc_rows), ("記述", st_sheet, st_rows)):
         key = "claim_id" if name == "主張" else "statement_id"
         dropped = set(old) - {r[key] for r in new}
         if dropped:
             print(f"※ シートにあってリポジトリに無い{name} {len(dropped)} 件は落ちる: "
                   f"{', '.join(sorted(dropped))}")
-    print("\nスプレッドシートで claim・statement の各タブの全セルを選択して削除し、")
+    print("\nスプレッドシートで claim・calc・statement の各タブの全セルを選択して削除し、")
     print("A1 を選んで「ファイル → インポート → アップロード」から対応するCSVを、")
-    print("「現在のシートを置換する」で取り込む（statement タブが無ければ「新しいシートを挿入」）。")
+    print("「現在のシートを置換する」で取り込む（タブが無ければ「新しいシートを挿入」）。")
 
 
 def normalize_date(text: str) -> str:
