@@ -45,10 +45,11 @@
   /* ---------- 文末の確認マーク ----------
      <sup class="fc" data-claim="c101 c102"> に、主張の台帳（claims）を見て
      人が出典と照合済みかどうかのマークを入れる。台帳は1行＝1つの主張と1つの出典で、
-     本サイトの計算による主張は derived_from に材料の主張を持つ。複数の主張にまたがる文や
-     計算の主張は、材料まで含めてすべて照合済みのときだけ「済み」とする。
-     さらに、記述そのもの（data-st、シートの statement タブ）が「並んだ主張だけで言えることを
-     書いている」と確認されていることも条件にする。どちらかが欠ければ「まだ」。
+     本サイトの計算による主張は derived_from に材料の主張を持つ。
+     人が確かめるのは出典のある主張だけ。計算の主張は、ビルドのときに材料の値から機械で
+     計算し直してあり（scripts/claim_calcs.py、結果は calc.ok）、計算が合っていて材料がすべて
+     照合済みなら「済み」とする。複数の主張にまたがる文は、すべてそろったときだけ「済み」。
+     記述そのもののチェック（data-st、シートの statement タブ）は、マークの色には使わない。
      台帳に無い記述は data-claim を空にし、「まだ」として扱う。押すと主張と出典を吹き出しで示す。 */
   // st は記述ID（シートの statement タブの行）。描画し直しても変わらない固定の文字列にする
   function fc(ids, st) {
@@ -82,19 +83,25 @@
     })(ids);
     return out;
   }
+  // 機械で計算し直す主張か（式が scripts/claim_calcs.py にある計算の主張）
+  function fcIsCalc(c) { return c.kind === "計算" && !!c.calc; }
+  // 1つの主張が確認済みか。計算の主張は、計算が合っていて、材料がすべて確認済みであること
+  function fcClaimOk(id, seen) {
+    var c = DATA.claims[id];
+    if (!c) return false;
+    if (!fcIsCalc(c)) return !!c.checked;
+    seen = seen || {};
+    if (seen[id]) return false;
+    seen[id] = true;
+    var parts = c.derived_from || [];
+    return c.calc.ok && parts.length > 0 && parts.every(function (p) { return fcClaimOk(p, seen); });
+  }
   function fcClaimsOk(ids) {
-    var claims = DATA.claims;
-    return ids.length > 0 && fcAll(ids).every(function (id) { return claims[id].checked; });
+    return ids.length > 0 && ids.every(function (id) { return fcClaimOk(id); });
   }
-  // 記述（statement タブの1行）が、並んだ主張だけで言えることを書いていると確認済みか
-  function fcStatement(el) {
-    var sid = el.getAttribute("data-st") || "";
-    return ((DATA && DATA.statements) || {})[sid] || null;
-  }
-  // 緑になるのは、記述の確認と、含まれる主張（計算は材料まで）すべての確認がそろったとき
+  // 緑になるのは、含まれる主張（計算は材料まで）すべての確認がそろったとき
   function fcState(el) {
-    var stmt = fcStatement(el);
-    return fcClaimsOk(fcIds(el)) && stmt && stmt.checked ? "ok" : "wait";
+    return fcClaimsOk(fcIds(el)) ? "ok" : "wait";
   }
   function markClaims() {
     Array.prototype.forEach.call(document.querySelectorAll("sup.fc"), function (sup) {
@@ -121,7 +128,6 @@
   }
   function openFc(btn) {
     var claims = DATA.claims, sup = btn.parentNode, ids = fcIds(sup), st = fcState(sup);
-    var stmt = fcStatement(sup), claimsOk = fcClaimsOk(ids);
     if (!fcPop) {
       fcPop = document.createElement("div");
       fcPop.className = "fc-pop";
@@ -133,18 +139,16 @@
     if (!ids.length) {
       html += '<p class="fc-pop-lead">この記述は、まだ確認用の台帳に載っていません。</p>';
     } else {
+      var hasCalc = fcAll(ids).some(function (id) { return fcIsCalc(claims[id]); });
       html += '<p class="fc-pop-lead">' + (st === "ok"
-        ? "根拠の主張をボランティアが一次資料と照らし合わせ、この記述が主張どおりであることも確認しました。"
-        : claimsOk
-          ? "根拠の主張は一次資料と照合済みです。この記述が主張どおりかの確認がまだです。"
-          : "人がまだ一次資料と照らし合わせていない主張が含まれています。") + "</p>";
-      var sOk = stmt && stmt.checked;
-      html += '<p class="fc-pop-stmt fc--' + (sOk ? "ok" : "wait") + '">' + FC_ICON[sOk ? "ok" : "wait"] +
-        "記述と主張の対応: " + (sOk ? (fmtDate(stmt.checked_on) ? fmtDate(stmt.checked_on) + "に確認" : "確認済み") : "未確認") +
-        "</p><ul>";
+        ? "根拠の主張をボランティアが一次資料と照らし合わせました。" +
+          (hasCalc ? "計算した数字は、照合済みの値から機械で計算し直して確かめています。" : "")
+        : "人がまだ一次資料と照らし合わせていない主張が含まれています。") + "</p><ul>";
       fcAll(ids).forEach(function (id) {
-        var c = claims[id];
-        var when = c.checked ? (fmtDate(c.checked_on) ? fmtDate(c.checked_on) + "に照合" : "照合済み") : "未照合";
+        var c = claims[id], calc = fcIsCalc(c), ok = fcClaimOk(id);
+        var when = calc
+          ? (!c.calc.ok ? "計算が合っていません" : ok ? "機械で計算して確認" : "材料の照合待ち")
+          : c.checked ? (fmtDate(c.checked_on) ? fmtDate(c.checked_on) + "に照合" : "照合済み") : "未照合";
         var src;
         if (c.kind === "計算") {
           src = "本サイトの計算（材料: " + esc((c.derived_from || []).join("・")) + "）";
@@ -156,11 +160,12 @@
         } else {
           src = "出典未特定";
         }
-        html += '<li class="fc--' + (c.checked ? "ok" : "wait") + '"><span class="fc-pop-claim">' +
-          FC_ICON[c.checked ? "ok" : "wait"] + esc(c.claim) + '</span><span class="fc-pop-meta">' +
+        html += '<li class="fc--' + (ok ? "ok" : "wait") + '"><span class="fc-pop-claim">' +
+          FC_ICON[ok ? "ok" : "wait"] + esc(c.claim) + '</span><span class="fc-pop-meta">' +
           id + "・" + when + "・" + src + "</span>" +
           (c.location ? '<span class="fc-pop-meta">確認箇所: ' + esc(c.location) + "</span>" : "") +
           (c.note ? '<span class="fc-pop-meta">' + esc(c.note) + "</span>" : "") +
+          (calc && c.calc.note ? '<span class="fc-pop-meta">' + esc(c.calc.note) + "</span>" : "") +
           (c.stale ? '<span class="fc-pop-meta">' + esc(c.stale) + "</span>" : "") + "</li>";
       });
       html += "</ul>";

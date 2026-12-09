@@ -13,6 +13,7 @@ import csv
 import json
 from pathlib import Path
 
+from claim_calcs import check_calcs
 from sync_claims import CARRYOVER, CLAIM_WATCH, STATEMENT_WATCH, read_carryover, signature
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -349,33 +350,42 @@ def read_claims() -> dict[str, dict]:
     notes = carryover_notes()
     out: dict[str, dict] = {}
     with open(DATA_DIR / "claims.csv", newline="", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            st = status.get(r["claim_id"], {})
-            rec = {"claim": r["claim"], "kind": r.get("kind") or "事実",
-                   "checked": st.get("checked", "").upper() == "TRUE"
-                              and still_valid(st, r, CLAIM_WATCH)}
-            if r["claim_id"] in stale:
-                # 実データと食い違う主張は、シートにチェックがあっても確認済みとして扱わない
-                rec["checked"] = False
-                rec["stale"] = stale[r["claim_id"]]
-                # GitHub Actions のログで目に付くようにする
-                print(f"::warning::主張 {r['claim_id']} は実データと食い違うため未確認として扱います: "
-                      f"{stale[r['claim_id']]}")
-            if r.get("source_url"):
-                rec["source_url"] = r["source_url"].strip()
-            if titles.get(r.get("source_id", "")):
-                rec["source_title"] = titles[r["source_id"]]
-            if r.get("location") and rec["kind"] == "事実":
-                rec["location"] = r["location"]
-            if (r.get("derived_from") or "").split():
-                rec["derived_from"] = r["derived_from"].split()
-            if rec["checked"] and st.get("checked_on"):
-                rec["checked_on"] = st["checked_on"]
-            # 確認したときの資料と今のリンク先が違う場合は、そのことを吹き出しに出す
-            note = notes.get((r["claim_id"], signature(r, CLAIM_WATCH)))
-            if rec["checked"] and note:
-                rec["note"] = note
-            out[r["claim_id"]] = rec
+        definitions = list(csv.DictReader(f))
+    # 計算の主張は、材料の値から機械で計算し直す（scripts/claim_calcs.py）。
+    # 人のチェックは見ず、「計算が合っていて、材料がすべて確認済み」なら確認済みとする
+    # （材料の確認はサイト側 docs/app.js がたどる）
+    calcs = check_calcs({r["claim_id"]: r for r in definitions})
+    for r in definitions:
+        st = status.get(r["claim_id"], {})
+        rec = {"claim": r["claim"], "kind": r.get("kind") or "事実",
+               "checked": st.get("checked", "").upper() == "TRUE"
+                          and still_valid(st, r, CLAIM_WATCH)}
+        if r["claim_id"] in stale:
+            # 実データと食い違う主張は、シートにチェックがあっても確認済みとして扱わない
+            rec["checked"] = False
+            rec["stale"] = stale[r["claim_id"]]
+            # GitHub Actions のログで目に付くようにする
+            print(f"::warning::主張 {r['claim_id']} は実データと食い違うため未確認として扱います: "
+                  f"{stale[r['claim_id']]}")
+        if r.get("source_url"):
+            rec["source_url"] = r["source_url"].strip()
+        if titles.get(r.get("source_id", "")):
+            rec["source_title"] = titles[r["source_id"]]
+        if r.get("location") and rec["kind"] == "事実":
+            rec["location"] = r["location"]
+        if (r.get("derived_from") or "").split():
+            rec["derived_from"] = r["derived_from"].split()
+        if r["claim_id"] in calcs:
+            rec["calc"] = calcs[r["claim_id"]]
+            if not rec["calc"]["ok"]:
+                print(f"::warning::主張 {r['claim_id']} は{rec['calc']['note']}")
+        if rec["checked"] and st.get("checked_on"):
+            rec["checked_on"] = st["checked_on"]
+        # 確認したときの資料と今のリンク先が違う場合は、そのことを吹き出しに出す
+        note = notes.get((r["claim_id"], signature(r, CLAIM_WATCH)))
+        if rec["checked"] and note:
+            rec["note"] = note
+        out[r["claim_id"]] = rec
     return out
 
 
@@ -384,7 +394,8 @@ def read_statements() -> dict[str, dict]:
 
     記述の一覧は data/statements.csv（scripts/extract_statements.mjs がサイトから作る）、
     確認状態は sync_claims.py export-status がシートの statement タブから写した
-    data/statement_status.csv による。マークは、記述と含まれる主張すべてが確認済みのときだけ緑。
+    data/statement_status.csv による。2026年12月から、マークの色には使っていない
+    （緑になる条件は、含まれる主張すべてが確認済みであること。docs/app.js を参照）。
     """
     status: dict[str, dict] = {}
     status_path = DATA_DIR / "statement_status.csv"

@@ -12,10 +12,12 @@
              ボランティアはリンクを開き、確認箇所で主張が支持されるかを確かめる。
   statement  1行＝サイト上の1つの記述（文末マーク1つ）。data/statements.csv から作る
              （scripts/extract_statements.mjs がサイトを描画して書き出す）。
-             並んだ主張だけで、その記述が言えるか（言い過ぎや、主張にない数字がないか）を確かめる。
+             どの記述がどの主張に乗っているか、主張の確認がどこまで進んだかを見る表。
+             このタブの checked（記述そのもののチェック）は、サイトのマークには使わない。
 
-サイトのマークは、記述のチェックと、そこに並ぶ主張すべて（計算の主張は材料まで）の
-チェックがそろったときだけ緑になる。
+サイトのマークは、そこに並ぶ主張すべてが確認済みになると緑になる。人が確かめるのは
+出典のある主張（kind が「事実」「方法」）で、「計算」の主張は scripts/claim_calcs.py が
+材料の値から計算し直す。計算が合っていて、材料がすべて人に確認されていれば確認済みと数える。
 
 なぜ2か所に分かれているか
 --------------------------
@@ -24,7 +26,8 @@
   定義   claim_id / section / kind / claim / source_id / source_text / source_url / derived_from
          … サイトの記述と対になるもの。サイトを直す人（Claude を含む）が書く。
          1行は「1つの主張と1つの出典」。kind が「計算」の行は出典を持たず、
-         derived_from に材料の主張を並べる（その計算が合っているかを確かめる）。
+         derived_from に材料の主張を並べる（計算は claim_calcs.py が機械で確かめる。
+         人のチェックは要らず、シートの checked_by に「機械で計算」と入れておく）。
   検証   checked / checked_by / checked_on / memo
          … ボランティアが書き込むもの。checked_by は個人名。
 
@@ -56,7 +59,10 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from claim_calcs import CALCS
+
 ROOT = Path(__file__).resolve().parent.parent
+MACHINE_MARK = "機械で計算"   # 計算の主張の checked_by に入れておく文字（人のチェックが要らない印）
 CLAIMS = ROOT / "data" / "claims.csv"
 SOURCES = ROOT / "data" / "sources.csv"
 OUT = ROOT / "build" / "claim-import.csv"
@@ -269,7 +275,11 @@ def statement_formulas(row: int, xlsx: bool) -> dict[str, str]:
 
 
 def read_statements(defs: list[dict]) -> list[dict]:
-    """data/statements.csv に、含まれる主張の文面（claims 列）と、材料まで広げた ID（check_ids）を添えて返す。"""
+    """data/statements.csv に、含まれる主張の文面（claims 列）と、材料まで広げた ID（check_ids）を添えて返す。
+
+    check_ids は、人のチェックが要る主張だけにする。機械で計算し直す主張（claim_calcs.py に
+    式がある）は外し、その材料だけを残す。statement タブの「主張の確認状況」は、これを数える。
+    """
     if not STATEMENTS.exists():
         sys.exit(f"{STATEMENTS} が無い。node scripts/extract_statements.mjs で作る。")
     text = {d["claim_id"]: d["claim"] for d in defs}
@@ -279,7 +289,7 @@ def read_statements(defs: list[dict]) -> list[dict]:
     for r in rows:
         ids = r["claim_ids"].split()
         r["claims"] = "\n".join(f"{i}: {text.get(i, '（台帳に無い）')}" for i in ids) or "（主張なし）"
-        r["check_ids"] = " ".join(expand_ids(ids, derived))
+        r["check_ids"] = " ".join(i for i in expand_ids(ids, derived) if i not in CALCS)
     return rows
 
 
@@ -356,6 +366,9 @@ def cmd_build() -> None:
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     rows, reset = merge(sheet, claim_rows(defs), "claim_id", CLAIM_TAB, watch=CLAIM_WATCH)
+    for r in rows:
+        if r["claim_id"] in CALCS and not r["checked_by"].strip():
+            r["checked_by"] = MACHINE_MARK
     st_rows, st_reset = merge(st_sheet, stmts, "statement_id", STATEMENT_TAB_COLS,
                               watch=STATEMENT_WATCH)
     write_csv(OUT, CLAIM_TAB, rows)
