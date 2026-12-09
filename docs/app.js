@@ -831,8 +831,7 @@
   function renderCagefreeWorld(d, C) {
     var host = document.getElementById("chart-cagefree-world");
     if (!host) return;
-    var all = d.cagefree_world || [];
-    var rows = all.filter(function (c) { return c.show; });
+    var rows = d.cagefree_world || [];
     if (!rows.length) { host.innerHTML = '<p class="empty-note">データを取得中です。</p>'; return; }
     host.innerHTML = "";
 
@@ -878,39 +877,28 @@
       C.layers + ';opacity:.45"></span>その他の国</span>';
     host.appendChild(lg);
 
-    // 表ビューには掲載していない国も含めて全件、出典の区分つきで出す
+    // 表ビューには、出典の表にあるケージの割合も並べる（ケージフリー＝100%−ケージ）
     var det = document.createElement("details");
     det.className = "table-view";
-    det.innerHTML = "<summary>データを表で見る（全" + all.length + "件・出典つき）</summary><table><thead>" +
-      "<tr><th>国</th><th>年</th><th>割合</th><th>元の資料</th></tr></thead><tbody>" +
-      all.map(function (c) {
+    det.innerHTML = "<summary>データを表で見る（" + rows.length + "か国）</summary><table class='num-nowrap'><thead>" +
+      "<tr><th>国</th><th>年</th><th>ケージ</th><th>ケージフリー</th></tr></thead><tbody>" +
+      rows.map(function (c) {
         return "<tr><td>" + esc(c.country) + "</td><td>" + c.year + "</td><td>" +
-          trim(c.share.toFixed(1)) + "%</td><td>" + esc(CF_BASIS[c.basis] || "—") + "</td></tr>";
+          trim(c.cage.toFixed(2)) + "%</td><td>" + trim(c.share.toFixed(2)) + "%</td></tr>";
       }).join("") + "</tbody></table></details>";
     host.appendChild(det);
 
-    // 出典欄の「◯年◯月◯日更新版」を、取得した OWID 側の更新日に合わせる
-    var upd = document.getElementById("owid-updated");
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((d.owid_cagefree || {}).last_updated || "");
-    if (upd && m) upd.textContent = m[1] + "年" + (+m[2]) + "月" + (+m[3]) + "日";
-
+    // 大半の国は同じ年の値。報告がなく前の年の値を載せた国は、名前を挙げる
     var sub = document.getElementById("cfworld-sub");
     if (sub) {
-      var yrs = rows.map(function (c) { return c.year; });
-      sub.textContent = "羽数ベース。国によって年が異なります（" +
-        Math.min.apply(null, yrs) + "〜" + Math.max.apply(null, yrs) + "年）";
+      var byYear = {};
+      rows.forEach(function (c) { (byYear[c.year] = byYear[c.year] || []).push(c.country); });
+      var years = Object.keys(byYear).sort(function (a, b) { return byYear[b].length - byYear[a].length; });
+      var others = years.slice(1).map(function (y) { return byYear[y].join("・") + "は" + y + "年"; });
+      sub.textContent = "羽数ベース。" + years[0] + "年の値" +
+        (others.length ? "（" + others.join("、") + "）" : "");
     }
   }
-
-  /* 値は韓国を除いて OWID のもの。OWID が国ごとにどの資料を元にしているかを表に出す。 */
-  var CF_BASIS = {
-    official_ec: "欧州委員会「Laying hens by way of keeping」",
-    official_defra: "英国 Defra「UK egg statistics」",
-    official_usda: "米国 USDA「Egg Markets Overview」",
-    compilation_wfi: "Welfare Footprint Institute「Global hen inventory」(2022)",
-    arc: "アニマルライツセンター「ケージフリー羽数調査」(2025)",
-    official_qia: "韓国 農林畜産検疫本部「동물복지 축산농장 인증 현황」(2024)"
-  };
 
   /* ---------- アジア各国のケージフリー率 ----------
      出典（GCAW）が日本を8%としており、国内調査の1.48%と大きく食い違う。

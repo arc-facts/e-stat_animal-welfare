@@ -829,6 +829,13 @@ details.table-view tbody tr:nth-child(odd) { background: var(--sheet-2); }
 details.table-view th:first-child,
 details.table-view td:first-child { text-align: left; }
 details.table-view th { color: var(--ink-2); font-weight: 700; }
+/* 数字だけの列が並ぶ表（各国のケージフリー割合）は、数字と見出しを折り返さず、国名の幅を残す */
+details.table-view table.num-nowrap th:not(:first-child),
+details.table-view table.num-nowrap td:not(:first-child) { white-space: nowrap; }
+@media (max-width: 520px) {
+  details.table-view table.num-nowrap th,
+  details.table-view table.num-nowrap td { padding: 5px 6px; }
+}
 
 /* ============================================================
    数値タイル / FTE 比較
