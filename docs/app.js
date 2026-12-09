@@ -1688,6 +1688,53 @@
     return "data/data.json?" + (ver || "dev=" + Date.now());
   }
 
+  /* ---------- 欧文に lang="en" を付ける ----------
+     本文は両端揃えにしている。和文の中に長い英単語があると、その単語が行に入りきらず
+     次の行へ送られ、前の行の字間が大きく開く。lang="en" を付けておくと、CSS の
+     hyphens: auto が効いて、単語の途中でハイフンを入れて折り返せる。
+     あとから差し込まれる文（図の注記、マークの吹き出し）にも付くよう、追加を見張る。
+     URL や識別子（/ _ @ を含むもの）にはハイフンを入れない。 */
+  var LATIN_RUN = /[A-Za-z][A-Za-z0-9'’.,:;?!&()\- ]*[A-Za-z]{6,}[A-Za-z0-9'’.,:;?!&()\- ]*/g;
+  function tagLatinIn(node) {
+    if (node.nodeType === 3) { tagLatinText(node); return; }
+    if (node.nodeType !== 1 || skipLatin(node)) return;
+    var w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null), t, list = [];
+    while ((t = w.nextNode())) list.push(t);
+    list.forEach(tagLatinText);
+  }
+  function skipLatin(el) {
+    return !el || !el.closest || !!el.closest('[lang="en"], svg, script, style, code, pre, textarea, input, select');
+  }
+  function tagLatinText(t) {
+    var text = t.nodeValue, p = t.parentNode;
+    if (!p || text.length < 6 || skipLatin(p) || !/[A-Za-z]{6}/.test(text)) return;
+    LATIN_RUN.lastIndex = 0;
+    var m, last = 0, frag = null;
+    while ((m = LATIN_RUN.exec(text))) {
+      var run = m[0].replace(/[ (]+$/, ""), start = m.index, end = start + run.length;
+      var before = text.charAt(start - 1), after = text.charAt(end);
+      if (/[\/_@]/.test(before + after)) continue; // URL やファイル名の一部
+      if (!frag) frag = document.createDocumentFragment();
+      if (start > last) frag.appendChild(document.createTextNode(text.slice(last, start)));
+      var sp = document.createElement("span");
+      sp.lang = "en";
+      sp.textContent = run;
+      frag.appendChild(sp);
+      last = end;
+    }
+    if (!frag) return;
+    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    p.replaceChild(frag, t);
+  }
+  tagLatinIn(document.body);
+  if (window.MutationObserver) {
+    new MutationObserver(function (muts) {
+      muts.forEach(function (mu) {
+        Array.prototype.forEach.call(mu.addedNodes, tagLatinIn);
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
   fetch(dataUrl())
     .then(function (r) {
       if (!r.ok) throw new Error("data.json の読み込みに失敗（" + r.status + "）");

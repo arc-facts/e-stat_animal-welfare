@@ -4,6 +4,8 @@ name: Check calculated claims
 # 主張の文面と合わなければ失敗にする。式（scripts/claim_calcs.py の CALCS）を
 # 書き忘れた計算の主張があるときも失敗にする。
 # あわせてサイトのデータが作れることも確かめる（作ったファイルはコミットしない）。
+# ページの和文に、不自然なすき間や早すぎる改行が入っていないことも確かめる
+# （ソースの書き方は check_page_text.py、描画した結果は check_wrap.mjs）。
 
 on:
   pull_request:
@@ -27,3 +29,23 @@ jobs:
 
       - name: Build site data
         run: python scripts/build_site_data.py
+
+      - name: Check page text (no line breaks inside Japanese sentences)
+        run: python scripts/check_page_text.py
+
+  wrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+
+      - name: Check rendered line breaks
+        run: node scripts/check_wrap.mjs

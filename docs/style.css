@@ -65,13 +65,23 @@ body {
   line-break: strict;
   overflow-wrap: break-word;
 }
-/* 行を文節の切れ目で折り返す（「一/生」「以/下」のように語の途中で切らない）。
-   対応していないブラウザではこれまでどおり。行が短いと右端の凸凹が目立つので、
-   本文は幅のある画面だけにし、見出しはどの幅でも効かせる。 */
-h1, h2, h3, summary, .thesis { word-break: auto-phrase; }
+/* 本文の折り返し。和文は1字ごとに折り返し、行を右端まで詰める。
+   - 本文に word-break: auto-phrase を使わない。文節ごとに折り返すので、行が右端に
+     届く前に改行され、行ごとに長さがばらつく（2026-12 に一度入れて、すぐ外した）。
+     text-wrap: balance / pretty も同じ理由で本文には使わない。
+   - 幅のある画面では両端揃えにする。禁則や欧文の単語で行が少し短くなっても右端がそろう。
+     狭い画面では1行の字数が少なく、字間が開きすぎるので左揃えのままにする。
+   - 欧文には app.js が lang="en" を付け、単語の途中でハイフンを入れて折り返せるようにする
+     （そうしないと、長い英単語の前の行だけ短くなる）。
+   - 英語の書誌が並ぶ出典の一覧は、どの幅でも左揃えにする。
+   scripts/check_page_text.py と scripts/check_wrap.mjs がこの決まりを検査する。 */
 @media (min-width: 640px) {
-  body { word-break: auto-phrase; }
+  body { text-align: justify; }
+  details.info li, .sheet--cite li, .fact-src, footer.site li { text-align: left; }
 }
+:lang(en) { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 7 3 3; }
+/* 見出しと大きな一文は1〜2行なので、文節の切れ目で折り返し、左にそろえる */
+h1, h2, h3, summary, .thesis, .fact-big { word-break: auto-phrase; text-align: left; }
 
 h1, h2, h3, .thesis, .rail a, .tile .value, .fact-big, .hero-num {
   font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic",
