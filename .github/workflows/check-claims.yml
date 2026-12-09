@@ -1,0 +1,29 @@
+name: Check calculated claims
+
+# プルリクエストの時点で、計算の主張（kind が「計算」）を材料の値から計算し直し、
+# 主張の文面と合わなければ失敗にする。式（scripts/claim_calcs.py の CALCS）を
+# 書き忘れた計算の主張があるときも失敗にする。
+# あわせてサイトのデータが作れることも確かめる（作ったファイルはコミットしない）。
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Recalculate calculated claims
+        run: python scripts/claim_calcs.py
+
+      - name: Build site data
+        run: python scripts/build_site_data.py
