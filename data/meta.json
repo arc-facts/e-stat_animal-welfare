@@ -1,6 +1,6 @@
 {
   "provisional": false,
-  "generated_at": "2026-11-28T09:49:53+00:00",
+  "generated_at": "2026-12-10T12:24:00+00:00",
   "note": "掲載値は政府統計の確報値のみ。確定値が未取得・未公表の年次は空欄（推計で補完しない）。飼養数・屠殺数・人口は scripts/fetch_estat.py が e-Stat API から取得する。api に系列ごとの取得元の統計表と、API に無く手入力で残っている年（manual_years）を記録する。provisional は取得に失敗した系列が残っている間 true。",
   "sources": {
     "livestock": "農林水産省「畜産統計調査」（統計コード 00500222）",
