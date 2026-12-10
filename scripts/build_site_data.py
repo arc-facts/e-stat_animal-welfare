@@ -480,7 +480,7 @@ def main() -> None:
         "space_needs": read_rows("space_needs.csv", ints=("cm2",)),
         # ケージフリーへの移行で減る痛みの時間 — Welfare Footprint Institute
         "pain_hours": read_rows(
-            "pain_hours.csv", ints=("vs_conventional", "vs_enriched")),
+            "pain_hours.csv", ints=("vs_conventional", "vs_enriched", "reduction_pct")),
         # 成長の遅い品種に替えると減る痛みの時間（ブロイラー） — Welfare Footprint Institute
         "broiler_pain": read_rows(
             "broiler_pain.csv", floats=("averted_hours",), ints=("reduction_pct",)),

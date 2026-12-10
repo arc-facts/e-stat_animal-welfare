@@ -1070,98 +1070,75 @@
     host.innerHTML = svg;
   }
 
-  /* ---------- ケージフリーへの移行で減る痛みの時間 ----------
-     出典: Welfare Footprint Institute。エンリッチドケージとの比較では
-     Disabling の推定値が示されていないため、その棒は描かない。 */
-  function renderPain(d, C) {
-    var host = document.getElementById("chart-pain");
+  /* ---------- 減る痛みの時間（採卵鶏・ブロイラー） ----------
+     出典: Welfare Footprint Institute（採卵鶏は Quantifying Pain in Laying Hens 第9章、
+     ブロイラーは Quantifying Pain in Broiler Chickens 第7章）。
+     減少の程度が目に入るよう、段階ごとに棒の全体を「従来の時間＝100%」とし、
+     改善で消える分を色、残る分を灰色で描く。割合は本に書かれた減少率をそのまま使い、
+     従来の時間そのものは計算しない（本に数値がないため）。
+     減少率が示されていない段階は棒を描かずにその旨を書く。 */
+  function renderPainShare(host, rowsP, opt, C) {
     if (!host) return;
-    var rowsP = d.pain_hours || [];
     if (!rowsP.length) { host.innerHTML = ""; return; }
     var W = Math.max(280, Math.round(host.clientWidth) || 720);
-    var maxV = rowsP.reduce(function (m, r) {
-      return Math.max(m, r.vs_conventional || 0, r.vs_enriched || 0);
-    }, 1);
-    var BAR = 18, GAPB = 6, HEAD = 22, BLOCK = HEAD + BAR * 2 + GAPB + 20;
-    var valueW = 74;
-    var track = Math.max(60, W - valueW - 6);
-    var H = rowsP.length * BLOCK;
+    var BAR = 20, HEAD = 22, SUBL = 17, BLOCK = HEAD + BAR + SUBL + 16;
+    var valueW = 68;
+    var track = Math.max(60, W - valueW - 4);
+    var H = rowsP.length * BLOCK - 10;
 
     var svg = '<svg viewBox="0 0 ' + W.toFixed(1) + " " + H.toFixed(1) +
-      '" role="img" aria-label="ケージフリーへの移行で減る痛みの時間">';
-    rowsP.forEach(function (r, i) {
-      var top = i * BLOCK;
-      svg += '<text x="0" y="' + (top + 13) + '" font-size="12.5" font-weight="700" fill="' +
-        C.ink + '">' + esc(r.name) + '<tspan font-size="11" font-weight="400" fill="' +
-        C.muted + '">  ' + esc(r.name_en) + "</tspan></text>";
-      [{ v: r.vs_conventional, op: 1 },
-       { v: r.vs_enriched, op: 0.45 }].forEach(function (b, j) {
-        var y = top + HEAD + j * (BAR + GAPB);
-        if (b.v == null) {
-          svg += '<text x="0" y="' + (y + BAR * 0.5 + 4) + '" font-size="11.5" fill="' +
-            C.muted + '">エンリッチドケージとの比較は推定値の公表なし</text>';
-          return;
-        }
-        svg += '<rect x="0" y="' + y + '" width="' + (track * b.v / maxV).toFixed(1) +
-          '" height="' + BAR + '" fill="' + C.layers + '" opacity="' + b.op + '" rx="2"></rect>';
-        svg += '<text x="' + (track + 8) + '" y="' + (y + BAR * 0.5 + 4.5) +
-          '" font-size="12.5" fill="' + C.ink2 +
-          '" style="font-variant-numeric: tabular-nums">' + fmtPlain(b.v) + "時間</text>";
-      });
-    });
-    svg += "</svg>";
-
-    host.innerHTML = svg +
-      '<div class="legend"><span class="item"><span class="swatch sq" style="background:' +
-      C.layers + '"></span>従来型（バタリー）ケージと比べて</span>' +
-      '<span class="item"><span class="swatch sq" style="background:' + C.layers +
-      ';opacity:.45"></span>エンリッチドケージと比べて</span></div>';
-  }
-
-  /* ---------- 成長の遅い品種に替えると減る痛みの時間（ブロイラー） ----------
-     出典: Welfare Footprint Institute（Quantifying Pain in Broiler Chickens 第7章）。
-     採卵鶏の図と同じ形で、比較は「成長の速い従来の品種と比べて」の1本だけ。
-     Excruciating は秒単位で棒がほとんど見えないため、値は秒で書く。
-     Annoying は研究者が数値で示していないので、棒を描かずにその旨を書く。 */
-  function renderBroilerPain(d, C) {
-    var host = document.getElementById("chart-broiler-pain");
-    if (!host) return;
-    var rowsP = d.broiler_pain || [];
-    if (!rowsP.length) { host.innerHTML = ""; return; }
-    var W = Math.max(280, Math.round(host.clientWidth) || 720);
-    var maxV = rowsP.reduce(function (m, r) { return Math.max(m, r.averted_hours || 0); }, 1);
-    var BAR = 18, HEAD = 22, BLOCK = HEAD + BAR + 20;
-    var valueW = 118;
-    var track = Math.max(60, W - valueW - 6);
-    var H = rowsP.length * BLOCK;
-
-    var svg = '<svg viewBox="0 0 ' + W.toFixed(1) + " " + H.toFixed(1) +
-      '" role="img" aria-label="成長の遅い品種に替えると減る痛みの時間（ブロイラー1羽あたり）">';
+      '" role="img" aria-label="' + esc(opt.aria) + '">';
     rowsP.forEach(function (r, i) {
       var top = i * BLOCK;
       var y = top + HEAD;
       svg += '<text x="0" y="' + (top + 13) + '" font-size="12.5" font-weight="700" fill="' +
         C.ink + '">' + esc(r.name) + '<tspan font-size="11" font-weight="400" fill="' +
         C.muted + '">  ' + esc(r.name_en) + "</tspan></text>";
-      if (r.averted_hours == null) {
+      if (r.reduction_pct == null) {
         svg += '<text x="0" y="' + (y + BAR * 0.5 + 4) + '" font-size="11.5" fill="' +
-          C.muted + '">減少量の数値は示されていない</text>';
+          C.muted + '">' + esc(opt.missing) + "</text>";
         return;
       }
-      var w = Math.max(2, track * r.averted_hours / maxV);
-      svg += '<rect x="0" y="' + y + '" width="' + w.toFixed(1) +
-        '" height="' + BAR + '" fill="' + C.broilers + '" rx="2"></rect>';
-      svg += '<text x="' + (w + 8).toFixed(1) + '" y="' + (y + BAR * 0.5 + 4.5) +
-        '" font-size="12.5" fill="' + C.ink2 +
-        '" style="font-variant-numeric: tabular-nums">' + esc(r.averted_label) +
-        (r.reduction_pct != null ? '<tspan fill="' + C.muted + '" font-size="11.5">（' +
-          r.reduction_pct + "%減）</tspan>" : "") + "</text>";
+      var keep = track * (100 - r.reduction_pct) / 100;
+      svg += '<rect x="0" y="' + y + '" width="' + track.toFixed(1) + '" height="' + BAR +
+        '" fill="' + C.rule + '" rx="2"></rect>';
+      svg += '<rect x="' + keep.toFixed(1) + '" y="' + y + '" width="' + (track - keep).toFixed(1) +
+        '" height="' + BAR + '" fill="' + opt.color + '" rx="2"></rect>';
+      svg += '<text x="' + (track + 8) + '" y="' + (y + BAR * 0.5 + 5.5) +
+        '" font-size="15" font-weight="700" fill="' + C.ink +
+        '" style="font-variant-numeric: tabular-nums">' + r.reduction_pct + "%減</text>";
+      svg += '<text x="' + track.toFixed(1) + '" y="' + (y + BAR + 14) +
+        '" text-anchor="end" font-size="11.5" fill="' + C.ink2 +
+        '" style="font-variant-numeric: tabular-nums">減る時間 ' + esc(r.averted_label) + "</text>";
     });
     svg += "</svg>";
 
     host.innerHTML = svg +
       '<div class="legend"><span class="item"><span class="swatch sq" style="background:' +
-      C.broilers + '"></span>成長の速い従来の品種と比べて</span></div>';
+      opt.color + '"></span>' + esc(opt.gone) + '</span>' +
+      '<span class="item"><span class="swatch sq" style="background:' + C.rule +
+      '"></span>' + esc(opt.kept) + '</span></div>' +
+      '<p class="sub" style="margin-top:8px">棒の全体は、' + esc(opt.base) + "での痛みの時間（100%）です。</p>";
+  }
+
+  function renderPain(d, C) {
+    var rowsP = (d.pain_hours || []).map(function (r) {
+      return { name: r.name, name_en: r.name_en, reduction_pct: r.reduction_pct,
+               averted_label: fmtPlain(r.vs_conventional) + "時間" };
+    });
+    renderPainShare(document.getElementById("chart-pain"), rowsP, {
+      aria: "ケージフリーに移すと減る痛みの時間の割合（従来型ケージでの時間を100%として）",
+      color: C.layers, gone: "ケージフリーに移すと消える分", kept: "移しても残る分",
+      base: "従来型（バタリー）ケージ", missing: "減少率の数値は示されていない"
+    }, C);
+  }
+
+  function renderBroilerPain(d, C) {
+    renderPainShare(document.getElementById("chart-broiler-pain"), d.broiler_pain || [], {
+      aria: "成長の遅い品種に替えると減る痛みの時間の割合（従来の品種での時間を100%として）",
+      color: C.broilers, gone: "成長の遅い品種に替えると消える分", kept: "替えても残る分",
+      base: "成長の速い従来の品種", missing: "減少量の数値は示されていない"
+    }, C);
   }
 
   /* ---------- ブロイラーの飼養密度 ----------
