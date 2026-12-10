@@ -1070,74 +1070,97 @@
     host.innerHTML = svg;
   }
 
-  /* ---------- 減る痛みの時間（採卵鶏・ブロイラー） ----------
-     出典: Welfare Footprint Institute（採卵鶏は Quantifying Pain in Laying Hens 第9章、
-     ブロイラーは Quantifying Pain in Broiler Chickens 第7章）。
-     減少の程度が目に入るよう、段階ごとに棒の全体を「従来の時間＝100%」とし、
-     改善で消える分を色、残る分を灰色で描く。割合は本に書かれた減少率をそのまま使い、
-     従来の時間そのものは計算しない（本に数値がないため）。
-     減少率が示されていない段階は棒を描かずにその旨を書く。 */
-  function renderPainShare(host, rowsP, opt, C) {
+  /* ---------- 飼い方・品種ごとの痛みの時間（採卵鶏・ブロイラー） ----------
+     出典: Welfare Footprint Institute（採卵鶏は Quantifying Pain in Laying Hens 第9章の図9.2、
+     ブロイラーは Quantifying Pain in Broiler Chickens 第7章の図5）。
+     痛みの段階ごとに小さな縦棒グラフを並べ、飼い方・品種ごとの時間を比べる。
+     段階で桁が大きく違うため、本と同じく目盛りは段階ごとに取る。
+     従来の飼い方・品種は灰色、改善した側は種の色。減少率が本に書かれている段階は、
+     改善した側の棒の上に添える。 */
+  function renderPainBars(host, rowsP, opt, C) {
     if (!host) return;
     if (!rowsP.length) { host.innerHTML = ""; return; }
     var W = Math.max(280, Math.round(host.clientWidth) || 720);
-    var BAR = 20, HEAD = 22, SUBL = 17, BLOCK = HEAD + BAR + SUBL + 16;
-    var valueW = 68;
-    var track = Math.max(60, W - valueW - 4);
-    var H = rowsP.length * BLOCK - 10;
+    var GAPX = W >= 600 ? 18 : 14;
+    var cols = W >= 600 ? Math.min(4, rowsP.length) : Math.min(2, rowsP.length);
+    var PW = (W - GAPX * (cols - 1)) / cols;
+    /* 段階名が枠に収まらないときは、語の切れ目で2行に分ける */
+    var BREAK = { disabling: ["絶え間なく", "苦しめられる痛み"], hurtful: ["意識から", "離れない痛み"] };
+    var lines = rowsP.map(function (r) {
+      return (widest([r.name], 12) > PW - 2 && BREAK[r.key]) ? BREAK[r.key] : [r.name];
+    });
+    var nl = Math.max.apply(null, lines.map(function (l) { return l.length; }));
+    var TITLE = 15 * nl + 19, TOPPAD = 34, PLOT = W >= 600 ? 120 : 96, BASE = 6, ROWGAP = 22;
+    var PH = TITLE + TOPPAD + PLOT + BASE;
+    var nRows = Math.ceil(rowsP.length / cols);
+    var H = nRows * PH + (nRows - 1) * ROWGAP;
+    var fmtV = function (v) {
+      return v < 1 ? String(v) : Math.round(v).toLocaleString("ja-JP");
+    };
 
     var svg = '<svg viewBox="0 0 ' + W.toFixed(1) + " " + H.toFixed(1) +
       '" role="img" aria-label="' + esc(opt.aria) + '">';
     rowsP.forEach(function (r, i) {
-      var top = i * BLOCK;
-      var y = top + HEAD;
-      svg += '<text x="0" y="' + (top + 13) + '" font-size="12.5" font-weight="700" fill="' +
-        C.ink + '">' + esc(r.name) + '<tspan font-size="11" font-weight="400" fill="' +
-        C.muted + '">  ' + esc(r.name_en) + "</tspan></text>";
-      if (r.reduction_pct == null) {
-        svg += '<text x="0" y="' + (y + BAR * 0.5 + 4) + '" font-size="11.5" fill="' +
-          C.muted + '">' + esc(opt.missing) + "</text>";
-        return;
-      }
-      var keep = track * (100 - r.reduction_pct) / 100;
-      svg += '<rect x="0" y="' + y + '" width="' + track.toFixed(1) + '" height="' + BAR +
-        '" fill="' + C.rule + '" rx="2"></rect>';
-      svg += '<rect x="' + keep.toFixed(1) + '" y="' + y + '" width="' + (track - keep).toFixed(1) +
-        '" height="' + BAR + '" fill="' + opt.color + '" rx="2"></rect>';
-      svg += '<text x="' + (track + 8) + '" y="' + (y + BAR * 0.5 + 5.5) +
-        '" font-size="15" font-weight="700" fill="' + C.ink +
-        '" style="font-variant-numeric: tabular-nums">' + r.reduction_pct + "%減</text>";
-      svg += '<text x="' + track.toFixed(1) + '" y="' + (y + BAR + 14) +
-        '" text-anchor="end" font-size="11.5" fill="' + C.ink2 +
-        '" style="font-variant-numeric: tabular-nums">減る時間 ' + esc(r.averted_label) + "</text>";
+      var px = (i % cols) * (PW + GAPX), py = Math.floor(i / cols) * (PH + ROWGAP);
+      lines[i].forEach(function (ln, k) {
+        svg += '<text x="' + px.toFixed(1) + '" y="' + (py + 12 + 15 * k) + '" font-size="12" font-weight="700" fill="' +
+          C.ink + '">' + esc(ln) + "</text>";
+      });
+      svg += '<text x="' + px.toFixed(1) + '" y="' + (py + 12 + 15 * nl) + '" font-size="11" fill="' +
+        C.muted + '">' + esc(r.name_en) + "（" + esc(r.unit) + "）</text>";
+      var vals = opt.series.map(function (sr) { return r[sr.key]; });
+      var maxV = Math.max.apply(null, vals.map(function (v) { return v || 0; })) || 1;
+      var baseY = py + TITLE + TOPPAD + PLOT;
+      var n = opt.series.length;
+      var slot = Math.min(56, (PW - 10) / n);
+      var bw = Math.min(40, slot - 8);
+      var x0 = px + 2;
+      svg += '<line x1="' + px.toFixed(1) + '" x2="' + (px + PW).toFixed(1) + '" y1="' + baseY +
+        '" y2="' + baseY + '" stroke="' + C.ink2 + '" stroke-width="1"></line>';
+      opt.series.forEach(function (sr, j) {
+        var v = r[sr.key];
+        if (v == null) return;
+        var h = PLOT * v / maxV;
+        var bx = x0 + j * slot + (slot - bw) / 2;
+        svg += '<rect x="' + bx.toFixed(1) + '" y="' + (baseY - h).toFixed(1) + '" width="' + bw.toFixed(1) +
+          '" height="' + Math.max(h, 1).toFixed(1) + '" fill="' + sr.color(C) + '" rx="1.5"></rect>';
+        var cx = bx + bw / 2;
+        svg += '<text x="' + cx.toFixed(1) + '" y="' + (baseY - h - 5).toFixed(1) +
+          '" text-anchor="middle" font-size="11" fill="' + C.ink2 +
+          '" style="font-variant-numeric: tabular-nums">' + fmtV(v) + "</text>";
+        if (sr.reformed && r.reduction_pct != null) {
+          svg += '<text x="' + cx.toFixed(1) + '" y="' + (baseY - h - 19).toFixed(1) +
+            '" text-anchor="middle" font-size="12.5" font-weight="700" fill="' + sr.color(C) +
+            '">' + r.reduction_pct + "%減</text>";
+        }
+      });
     });
     svg += "</svg>";
 
-    host.innerHTML = svg +
-      '<div class="legend"><span class="item"><span class="swatch sq" style="background:' +
-      opt.color + '"></span>' + esc(opt.gone) + '</span>' +
-      '<span class="item"><span class="swatch sq" style="background:' + C.rule +
-      '"></span>' + esc(opt.kept) + '</span></div>' +
-      '<p class="sub" style="margin-top:8px">棒の全体は、' + esc(opt.base) + "での痛みの時間（100%）です。</p>";
+    host.innerHTML = svg + '<div class="legend">' + opt.series.map(function (sr) {
+      return '<span class="item"><span class="swatch sq" style="background:' + sr.color(C) +
+        '"></span>' + esc(sr.label) + "</span>";
+    }).join("") + "</div>";
   }
 
   function renderPain(d, C) {
-    var rowsP = (d.pain_hours || []).map(function (r) {
-      return { name: r.name, name_en: r.name_en, reduction_pct: r.reduction_pct,
-               averted_label: fmtPlain(r.vs_conventional) + "時間" };
-    });
-    renderPainShare(document.getElementById("chart-pain"), rowsP, {
-      aria: "ケージフリーに移すと減る痛みの時間の割合（従来型ケージでの時間を100%として）",
-      color: C.layers, gone: "ケージフリーに移すと消える分", kept: "移しても残る分",
-      base: "従来型（バタリー）ケージ", missing: "減少率の数値は示されていない"
+    renderPainBars(document.getElementById("chart-pain"), d.pain_hours || [], {
+      aria: "採卵鶏1羽が産卵期間に経験する痛みの時間（飼い方別・痛みの段階別）",
+      series: [
+        { key: "conventional", label: "従来型（バタリー）ケージ", color: function (C) { return C.muted; } },
+        { key: "furnished", label: "エンリッチドケージ", color: function (C) { return C.rule; } },
+        { key: "aviary", label: "ケージフリー（エイビアリー）", reformed: true, color: function (C) { return C.layers; } }
+      ]
     }, C);
   }
 
   function renderBroilerPain(d, C) {
-    renderPainShare(document.getElementById("chart-broiler-pain"), d.broiler_pain || [], {
-      aria: "成長の遅い品種に替えると減る痛みの時間の割合（従来の品種での時間を100%として）",
-      color: C.broilers, gone: "成長の遅い品種に替えると消える分", kept: "替えても残る分",
-      base: "成長の速い従来の品種", missing: "減少量の数値は示されていない"
+    renderPainBars(document.getElementById("chart-broiler-pain"), d.broiler_pain || [], {
+      aria: "ブロイラー1羽が経験する痛みの時間（品種別・痛みの段階別）",
+      series: [
+        { key: "fast", label: "成長の速い従来の品種", color: function (C) { return C.muted; } },
+        { key: "slower", label: "成長の遅い品種", reformed: true, color: function (C) { return C.broilers; } }
+      ]
     }, C);
   }
 
