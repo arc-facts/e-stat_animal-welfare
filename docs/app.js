@@ -1118,6 +1118,52 @@
       ';opacity:.45"></span>エンリッチドケージと比べて</span></div>';
   }
 
+  /* ---------- 成長の遅い品種に替えると減る痛みの時間（ブロイラー） ----------
+     出典: Welfare Footprint Institute（Quantifying Pain in Broiler Chickens 第7章）。
+     採卵鶏の図と同じ形で、比較は「成長の速い従来の品種と比べて」の1本だけ。
+     Excruciating は秒単位で棒がほとんど見えないため、値は秒で書く。
+     Annoying は研究者が数値で示していないので、棒を描かずにその旨を書く。 */
+  function renderBroilerPain(d, C) {
+    var host = document.getElementById("chart-broiler-pain");
+    if (!host) return;
+    var rowsP = d.broiler_pain || [];
+    if (!rowsP.length) { host.innerHTML = ""; return; }
+    var W = Math.max(280, Math.round(host.clientWidth) || 720);
+    var maxV = rowsP.reduce(function (m, r) { return Math.max(m, r.averted_hours || 0); }, 1);
+    var BAR = 18, HEAD = 22, BLOCK = HEAD + BAR + 20;
+    var valueW = 118;
+    var track = Math.max(60, W - valueW - 6);
+    var H = rowsP.length * BLOCK;
+
+    var svg = '<svg viewBox="0 0 ' + W.toFixed(1) + " " + H.toFixed(1) +
+      '" role="img" aria-label="成長の遅い品種に替えると減る痛みの時間（ブロイラー1羽あたり）">';
+    rowsP.forEach(function (r, i) {
+      var top = i * BLOCK;
+      var y = top + HEAD;
+      svg += '<text x="0" y="' + (top + 13) + '" font-size="12.5" font-weight="700" fill="' +
+        C.ink + '">' + esc(r.name) + '<tspan font-size="11" font-weight="400" fill="' +
+        C.muted + '">  ' + esc(r.name_en) + "</tspan></text>";
+      if (r.averted_hours == null) {
+        svg += '<text x="0" y="' + (y + BAR * 0.5 + 4) + '" font-size="11.5" fill="' +
+          C.muted + '">減少量の数値は示されていない</text>';
+        return;
+      }
+      var w = Math.max(2, track * r.averted_hours / maxV);
+      svg += '<rect x="0" y="' + y + '" width="' + w.toFixed(1) +
+        '" height="' + BAR + '" fill="' + C.broilers + '" rx="2"></rect>';
+      svg += '<text x="' + (w + 8).toFixed(1) + '" y="' + (y + BAR * 0.5 + 4.5) +
+        '" font-size="12.5" fill="' + C.ink2 +
+        '" style="font-variant-numeric: tabular-nums">' + esc(r.averted_label) +
+        (r.reduction_pct != null ? '<tspan fill="' + C.muted + '" font-size="11.5">（' +
+          r.reduction_pct + "%減）</tspan>" : "") + "</text>";
+    });
+    svg += "</svg>";
+
+    host.innerHTML = svg +
+      '<div class="legend"><span class="item"><span class="swatch sq" style="background:' +
+      C.broilers + '"></span>成長の速い従来の品種と比べて</span></div>';
+  }
+
   /* ---------- ブロイラーの飼養密度 ----------
      羽数で比べると体重差が隠れて「大差ない」ように見えるため、
      規制でも使われる kg/m² で並べる。日本には上限そのものがない。 */
@@ -1614,6 +1660,7 @@
     renderSpace(d, C);
     renderSpaceNeeds(d, C);
     renderPain(d, C);
+    renderBroilerPain(d, C);
     renderBroilerDensity(d, C);
 
     /* 一生の年表 */

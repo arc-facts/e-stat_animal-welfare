@@ -481,6 +481,9 @@ def main() -> None:
         # ケージフリーへの移行で減る痛みの時間 — Welfare Footprint Institute
         "pain_hours": read_rows(
             "pain_hours.csv", ints=("vs_conventional", "vs_enriched")),
+        # 成長の遅い品種に替えると減る痛みの時間（ブロイラー） — Welfare Footprint Institute
+        "broiler_pain": read_rows(
+            "broiler_pain.csv", floats=("averted_hours",), ints=("reduction_pct",)),
         # ブロイラーの飼養密度
         "broiler_density": read_rows("broiler_density.csv", floats=("kg_per_m2", "birds_per_m2")),
         # 一生の年表（採卵鶏・ブロイラー）
