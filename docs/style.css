@@ -1038,3 +1038,22 @@ sup.fc::before { content: "\2060"; }
   .section { break-inside: avoid; margin-top: 24pt; }
   .sheet { break-inside: avoid; }
 }
+
+/* ブロイラーの飼養密度：1m²の四角に鶏のアイコン、横に値 */
+.density-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 22px 28px;
+  margin: 6px 0 4px;
+}
+.density-item { display: flex; gap: 14px; align-items: flex-start; }
+.density-sq { flex: none; display: block; }
+.density-text { min-width: 0; color: var(--ink-2); text-align: left; }
+.density-label { font-size: 0.85rem; }
+.density-item.is-japan .density-label { font-weight: 700; color: var(--ink); }
+.density-value { margin: 2px 0 2px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.density-value .num { font-size: 1.75rem; font-weight: 700; }
+.density-item.is-japan .density-value { color: var(--ink); }
+.density-value .unit { font-size: 0.8rem; margin-left: 4px; }
+.density-birds { font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.density-note { font-size: 0.75rem; color: var(--muted); line-height: 1.5; margin-top: 2px; }

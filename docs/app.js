@@ -1173,37 +1173,64 @@
     var rows = d.broiler_density || [];
     if (!rows.length) { host.innerHTML = ""; return; }
 
+    /* 1m²の四角に鶏のアイコンを並べ、横に密度の値を書く。アイコン1つ＝体重3kg分
+       （日本のブロイラーの出荷時の体重 2,970g とほぼ同じで、およそ1羽分。主張 c429）。
+       数は kg/m² ÷ 3 で、密度に比例する。端数は最後のアイコンを途中で切る。
+       アイコンの大きさは一定のまま、行ごとに半歩ずらして四角全体に均等に広げる。
+       文字は HTML にして、折り返しをブラウザに任せる。 */
+    var KG_PER_ICON = 3, GRID = 5;
     var W = Math.max(280, Math.round(host.clientWidth) || 720);
-    var narrow = W < 520;
-    var maxV = rows.reduce(function (m, r) { return Math.max(m, r.kg_per_m2); }, 1);
-    var BAR = narrow ? 26 : 32, GAP = narrow ? 30 : 34;
-    var labelW = Math.min(narrow ? 118 : 176,
-      Math.round(widest(rows.map(function (r) { return r.label; }), narrow ? 12 : 13)) + 12);
-    var valueW = narrow ? 74 : 92;
-    var track = Math.max(60, W - labelW - valueW - 10);
-    var H = rows.length * (BAR + GAP) - GAP + 20;
+    var S = W >= 600 ? 132 : 108;
+    var cell = S / GRID, pad = cell * 0.08, sz = cell - pad * 2, m = pad * 2;
 
-    var svg = '<svg viewBox="0 0 ' + W + " " + H +
-      '" role="img" aria-label="ブロイラーの飼養密度の比較（1平方メートル当たりのキログラム）">';
-    rows.forEach(function (r, i) {
-      var y = i * (BAR + GAP);
+    var defs = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
+      '<symbol id="hen-icon" viewBox="0 0 20 20">' +
+      '<path d="M3.2 7.6 L6.4 9.6 L5.6 5.6 Z"/>' +
+      '<ellipse cx="9.4" cy="11" rx="6" ry="4.4"/>' +
+      '<circle cx="15" cy="6.4" r="2.6"/>' +
+      '<path d="M14 3.6 Q15 2.2 16.2 3.6 Q17 2.8 17.4 4.2 L14.6 4.6 Z"/>' +
+      '<path d="M17.4 6 L19.6 6.8 L17.4 7.6 Z"/>' +
+      '<rect x="8" y="15" width="1" height="3.2"/><rect x="11" y="15" width="1" height="3.2"/>' +
+      "</symbol></defs></svg>";
+
+    var items = rows.map(function (r, i) {
       var jp = r.key.indexOf("japan") === 0;
-      var lb = el("text", {});
-      svg += '<text x="' + (labelW - 8) + '" y="' + (y + BAR * 0.5 + 5) + '" text-anchor="end" font-size="' +
-        (narrow ? 12 : 13) + '" font-weight="' + (jp ? 700 : 400) + '" fill="' +
-        (jp ? C.ink : C.ink2) + '">' + esc(r.label) + "</text>";
-      svg += '<rect x="' + labelW + '" y="' + y + '" width="' + track + '" height="' + BAR +
-        '" fill="' + C.rule + '" rx="2"></rect>';
-      svg += '<rect x="' + labelW + '" y="' + y + '" width="' + (track * r.kg_per_m2 / maxV).toFixed(1) +
-        '" height="' + BAR + '" fill="' + C.broilers + '" opacity="' + (jp ? 1 : 0.45) + '" rx="2"></rect>';
-      svg += '<text x="' + (labelW + track + 8) + '" y="' + (y + BAR * 0.5 + 6) + '" font-size="' +
-        (narrow ? 14 : 16) + '" font-weight="700" fill="' + (jp ? C.ink : C.ink2) +
-        '" style="font-variant-numeric: tabular-nums">' + trim(r.kg_per_m2.toFixed(2)) + "</text>";
-      svg += '<text x="' + labelW + '" y="' + (y + BAR + 15) + '" font-size="11" fill="' + C.muted + '">' +
-        (r.birds_per_m2 ? "1m²あたり " + trim(r.birds_per_m2.toFixed(2)) + "羽・" : "") +
-        esc(r.note) + "</text>";
-    });
-    svg += "</svg>";
+      var n = r.kg_per_m2 / KG_PER_ICON;
+      var full = Math.floor(n), frac = n - full, cnt = Math.ceil(n);
+      var nr = Math.max(1, Math.round(Math.sqrt(cnt))), perRow = Math.ceil(cnt / nr);
+      var off = perRow < GRID ? 0.5 : 0;
+      var stepX = (S - 2 * m - sz) / Math.max(1, perRow - 1 + off);
+      var stepY = nr > 1 ? (S - 2 * m - sz) / (nr - 1) : 0;
+      var svg = '<svg class="density-sq" width="' + S + '" height="' + S + '" style="width:' + S + "px;height:" + S +
+        'px" viewBox="0 0 ' + S + " " + S +
+        '" role="img" aria-label="' + esc(r.label) + "：1平方メートルに体重3キログラム分の鶏が" +
+        n.toFixed(1) + '個分">';
+      svg += '<rect x="0.5" y="0.5" width="' + (S - 1) + '" height="' + (S - 1) +
+        '" fill="none" stroke="' + C.ink2 + '" stroke-width="1"></rect>';
+      for (var k = 0; k < cnt; k++) {
+        var part = (k === full) ? frac : 1;
+        if (part <= 0) continue;
+        var rr = Math.floor(k / perRow), cc = k % perRow;
+        var gx = m + (cc + (rr % 2 ? off : 0)) * stepX;
+        var gy = m + (nr > 1 ? rr * stepY : (S - 2 * m - sz) / 2);
+        var cid = "hen-clip-" + i;
+        if (part < 1) {
+          svg += '<clipPath id="' + cid + '"><rect x="' + gx.toFixed(1) + '" y="' + gy.toFixed(1) +
+            '" width="' + (sz * part).toFixed(1) + '" height="' + sz.toFixed(1) + '"></rect></clipPath>';
+        }
+        svg += '<use href="#hen-icon" x="' + gx.toFixed(1) + '" y="' + gy.toFixed(1) + '" width="' + sz.toFixed(1) +
+          '" height="' + sz.toFixed(1) + '" fill="' + C.broilers + '" opacity="' + (jp ? 1 : 0.55) + '"' +
+          (part < 1 ? ' clip-path="url(#' + cid + ')"' : "") + "></use>";
+      }
+      svg += "</svg>";
+      return '<div class="density-item' + (jp ? " is-japan" : "") + '">' + svg +
+        '<div class="density-text"><div class="density-label">' + esc(r.label) + "</div>" +
+        '<div class="density-value"><span class="num">' + trim(r.kg_per_m2.toFixed(2)) +
+        '</span><span class="unit">kg/m²</span></div>' +
+        (r.birds_per_m2 ? '<div class="density-birds">1m²あたり ' + trim(r.birds_per_m2.toFixed(2)) + "羽</div>" : "") +
+        '<div class="density-note">' + esc(r.note) + "</div></div></div>";
+    }).join("");
+    var svg = defs + '<div class="density-grid">' + items + "</div>";
 
     var jaAvg = rows.filter(function (r) { return r.key === "japan_avg"; })[0];
     var bcc = rows.filter(function (r) { return r.key === "bcc"; })[0];
@@ -1213,7 +1240,7 @@
         (jaAvg.kg_per_m2 / bcc.kg_per_m2).toFixed(2) + "倍</strong>、EUの上限の<strong>" +
         (jaAvg.kg_per_m2 / 33).toFixed(2) + "倍</strong>です。" + fc("c404 c405 c407", "d-density") + "</p>";
     }
-    host.innerHTML = svg + '<p class="sub" style="margin-top:8px">単位はkg/m²（1m²あたりの体重の合計）</p>' + lead;
+    host.innerHTML = svg + '<p class="sub" style="margin-top:8px">四角は1m²。鶏のアイコン1つは体重3kg分で、日本のブロイラーの出荷時の体重（2,970g）とほぼ同じ、およそ1羽分です。アイコンの数は1m²あたりの体重の合計（kg/m²）に比例し、端数は最後のアイコンを途中で切って表しています。' + fc("c429", "d-density-icon") + '</p>' + lead;
   }
 
   /* ---------- 母豚の一生（横から見たコイル） ----------
